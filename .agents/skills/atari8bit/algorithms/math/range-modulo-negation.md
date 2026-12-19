@@ -10,12 +10,12 @@ For a 16-bit value `n = 256*hi + lo`, use the identity:
 n mod 255 = (hi + lo) mod 255
 ```
 
-The modulus 255 is special because 256 = 255 + 1. The standard 5-byte
+The modulus 255 is special because 256 = 255 + 1. The short
 implementation is exact for all 16-bit inputs (verified over 0..65535) and
 returns a result in `$00..$FE`:
 
 ```asm
-; A = (256*HI + LO) mod 255   (8 bytes of code, 11 cycles)
+; A = (256*HI + LO) mod 255   (10 bytes incl. RTS with ZP operands, 12 cycles + RTS)
 mod255  clc
         lda   LO
         adc   HI

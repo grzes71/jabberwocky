@@ -11,7 +11,7 @@ POKEY volume is a 4-bit register ($0–$F for AUDCn volume bits). Rapidly writin
 
 **Conversion pipeline:**
 
-1. Convert PC audio to unsigned 8-bit mono RAW at the target rate (~7.8 kHz): `sox in.wav -t raw -r 7850 -u -b -c 1 out.raw`
+1. Convert PC audio to unsigned 8-bit mono RAW at the target rate (~7.8 kHz): `sox in.wav -t raw -r 7850 -c 1 -b 8 -e unsigned-integer out.raw`
 2. Convert RAW to 4-bit packed: take the upper nibble of each byte, then pack two nibbles per byte, high nibble first.
 3. In playback: read packed byte → output high nibble then low nibble → advance pointer once per byte.
 
@@ -19,7 +19,9 @@ POKEY volume is a 4-bit register ($0–$F for AUDCn volume bits). Rapidly writin
 
 ```asm
 ; play_sample — 4-bit PCM on AUDC3, one nibble per VCOUNT step (~7.85 kHz NTSC)
-; in:   sample_ptr/sample_ptr+1 -> packed sample data (2 nibbles per byte)
+; in:   sample_ptr/sample_ptr+1 -> packed sample data (2 nibbles per byte);
+;                                  the low byte MUST be $00 (page-aligned data),
+;                                  because the end test compares Y with out_end
 ;       out_end/out_end+1       -> first byte past the sample data
 ; uses: Y (index), nibble_flag, last_vcount — reserve free zero-page bytes
 ; note: AUDC3 stays owned by this routine while it runs
@@ -42,6 +44,7 @@ play_sample
         lda VCOUNT          ; VCOUNT advances once per two scan lines
         cmp last_vcount
         beq ?wait_tick      ; one sample per VCOUNT step
+        sta last_vcount     ; remember the step we are now serving
 
         lda (sample_ptr),y  ; one packed byte = two 4-bit samples
         ldx nibble_flag

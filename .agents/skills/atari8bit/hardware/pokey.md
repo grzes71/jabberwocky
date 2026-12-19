@@ -108,7 +108,7 @@ it from both cold start and the I/O completion path:
 pokey_init
         lda #$50                ; example: join 1+2, CH1 clocked at 1.79 MHz
         sta AUDCTL              ; SIO leaves $28 behind
-        lda #$AF                ; pure tone ($A0) + volume 15
+        lda #$A0                ; pure tone, volume 0 (silent until the player sets it)
         sta AUDC3               ; SIO leaves $00 here
         sta AUDC4
         lda #$03                ; keyboard scan + debounce (OS default)
@@ -131,7 +131,7 @@ polynomial path:
 | `000` | `$00` | 5-bit gating 17/9-bit polynomial |
 | `001` | `$20` | 5-bit polynomial only |
 | `010` | `$40` | 5-bit gating 4-bit polynomial |
-| `011` | `$60` | 5-bit polynomial only (alternate tap pattern) |
+| `011` | `$60` | 5-bit polynomial only (same as `$20`) |
 | `100` | `$80` | 17-bit or 9-bit polynomial only |
 | `101` | `$A0` | Pure tone |
 | `110` | `$C0` | 4-bit polynomial only |
@@ -237,11 +237,14 @@ means the source is pending.
 | 7 | Serial frame error latch |
 | 6 | Serial input overrun latch |
 | 5 | Keyboard overrun latch |
-| 4 | Serial data ready |
-| 3 | Shift key state |
-| 2 | Last key still pressed |
-| 1 | Serial input busy |
-| 0 | Unused / undefined |
+| 4 | Direct serial input line (DATA IN) level |
+| 3 | SHIFT key (`0` = pressed) |
+| 2 | Last key still pressed (`0` = pressed) |
+| 1 | Serial input shift register busy (`0` = busy) |
+| 0 | Unused (reads `1`) |
+
+`SKSTAT` bits are **active low**: the error latches (bits 7-5) read `0` when an
+error occurred and are reset to `1` by any write to `SKREST ($D20A)`.
 
 OS-friendly reset sequence:
 

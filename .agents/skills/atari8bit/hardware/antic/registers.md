@@ -19,9 +19,9 @@ repeat through the page.
 | VCOUNT | `$D40B` | R | Vertical line counter; returns actual scan line / 2 (0–130 NTSC, 0–155 PAL) |
 | PENH | `$D40C` | R | Light-pen horizontal position |
 | PENV | `$D40D` | R | Light-pen vertical position |
-| NMIEN | `$D40E` | W | NMI enable: bit 5=RESET key interrupt, bit 6=VBI, bit 7=DLI |
+| NMIEN | `$D40E` | W | NMI enable: bit 6=VBI, bit 7=DLI (bit 5 = RESET-key NMI on 400/800 only, which is always active in practice) |
 | NMIRES | `$D40F` | W | Any write clears the NMIST status bits |
-| NMIST | `$D40F` | R | NMI status: bit 5=RESET, bit 6=VBI, bit 7=DLI |
+| NMIST | `$D40F` | R | NMI status: bit 5=RESET key (400/800), bit 6=VBI, bit 7=DLI |
 
 Shadow registers commonly used with OS running: SDMCTL=`$022F`, SDLSTL=`$0230/$0231`,
 CHACT=`$02F3`, CHBAS=`$02F4`, VDSLST=`$0200/$0201`.

@@ -51,11 +51,11 @@ There are three instruction families:
 | 5 | 40-column 4-color text, double height (16 scan lines per row) |
 | 6 | 20-column text, character-selected foreground color, 8 scan lines per row |
 | 7 | 20-column text, double height (16 scan lines per row) |
-| 8 | 40-column 4-color map, 8 scan lines per row (10 bytes/line) |
-| 9 | 80-pixel 2-color map, 4 scan lines per row |
-| A | 40-pixel 4-color map, 4 scan lines per row |
-| B | 80-pixel 2-color map, 2 scan lines per row |
-| C | 160-pixel 2-color map, 1 scan line per row |
+| 8 | 40-pixel 4-color map, 8 scan lines per row (10 bytes/line) |
+| 9 | 80-pixel 2-color map, 4 scan lines per row (10 bytes/line) |
+| A | 80-pixel 4-color map, 4 scan lines per row (20 bytes/line) |
+| B | 160-pixel 2-color map, 2 scan lines per row (20 bytes/line) |
+| C | 160-pixel 2-color map, 1 scan line per row (20 bytes/line) |
 | D | 160-pixel 4-color bitmap, 2 scan lines per row |
 | E | 160-pixel 4-color bitmap, 1 scan line per row |
 | F | 320-pixel 2-color high-resolution bitmap, 1 scan line per row |

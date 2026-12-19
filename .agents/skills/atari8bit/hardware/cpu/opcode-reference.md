@@ -28,9 +28,9 @@
 | `CMP` zero-page | 3 | |
 | `BEQ/BNE/BCC/BCS` | 2 (not taken) / 3 (taken) / 4 (page-cross) | |
 | `ROL/ROR/ASL/LSR` / memory | 6 | 5 on zero page |
-| `BIT` zero-page / absolute | 3 / 4 | Zero-page form is 65C02-only |
+| `BIT` zero-page / absolute | 3 / 4 | Both exist on NMOS; 65C02 adds `BIT #imm`, `BIT zp,X`, `BIT abs,X` |
 
-**NMOS-only page-cross penalty summary**:
+**Page-cross penalty summary (NMOS; CMOS parts also pay +1 but re-read the last opcode byte instead of a wrong address)**:
 - Reads (`LDA abs,Y`, `AND abs,Y`, etc.) speculate on page-cross: read wrong page → carry → retry (5 cycles total if wrong).
 - Writes (`STA abs,Y`) always 5 cycles speculatively; no retry; the first cycle is a dummy-read.
 - `JMP (abs)` has a well-documented hardware bug when the low byte of the target address is `$FF` — the high byte is fetched from `$xx00` instead of `$xx+1`.

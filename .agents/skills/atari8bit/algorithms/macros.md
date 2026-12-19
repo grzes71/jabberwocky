@@ -167,6 +167,14 @@ All three variants shift the dividend left, tentatively subtract the divisor,
 and conditionally commit a quotient bit. VLB (divisor) must be zero page or
 absolute; VLA (dividend) is destroyed during the loop.
 
+**Range limits (verified in a 6502 emulator):** `_DIV16` and `_DIV32` gave
+correct results for all tested operands (including divisors with the top bit
+set). `_DIV16X` (32/16) keeps only a 16-bit remainder and drops the bit shifted
+out of it, so it is correct only when the divisor is `< $8000` **and** the
+quotient fits in 16 bits — with divisors `>= $8000` most results were wrong.
+Division by zero is not trapped (`_DIV16` returns quotient `$FFFF`, remainder =
+dividend).
+
 ---
 
 ## 15.8 Comparison
@@ -226,32 +234,31 @@ val > max  ->  max
 otherwise  ->  val
 ```
 
-There is no `_CLAMP16` in `standard-macros.asm`; if you need one, extend a macro
-with a high-byte-first unsigned compare and copy the selected bound into `RES`.
-Remember that inline macros must use local labels (`\?`) and must not contain
-`RTS`:
+There is no `_CLAMP16` in `standard-macros.asm`; if you need one, use the
+version below (unsigned; requires `VLMIN <= VLMAX`; `RES` may equal `VLA`).
+Inline macros must use local labels (`\?` in this library) and must not
+contain `RTS`. Verified with MADS + a 6502 emulator on 3000 random cases,
+including the bounds and bound±1:
 
 ```asm
-_CLAMP16  .MACRO VLA,VLMIN,VLMAX,RES
-       LDA :VLA+1
-       CMP :VLMAX+1
-       BCC _ltmax\?          ; high byte < max
-       BNE _gtmax\?          ; high byte > max -> clamp to max
-       LDA :VLA
+_CLAMP16 .MACRO VLA,VLMIN,VLMAX,RES
+       LDA :VLA              ; C = (VLA >= VLMAX), 16-bit unsigned
        CMP :VLMAX
-       BCC _ltmax\?
-_gtmax\?  _XFR16 :VLMAX,:RES
-       JMP _done\?
-_ltmax\?  LDA :VLA+1
-       CMP :VLMIN+1
-       BCS _done\?           ; high byte >= min
-       BNE _ltmin\?          ; high byte < min -> clamp to min
-       LDA :VLA
+       LDA :VLA+1
+       SBC :VLMAX+1
+       BCC _BELOW\?
+       _XFR16 :VLMAX,:RES    ; VLA >= VLMAX -> VLMAX
+       JMP _DONE\?
+_BELOW\? LDA :VLA              ; C = (VLA >= VLMIN)
        CMP :VLMIN
-       BCS _done\?
-_ltmin\?  _XFR16 :VLMIN,:RES
-_done\?   EQU *
-      .ENDM
+       LDA :VLA+1
+       SBC :VLMIN+1
+       BCS _KEEP\?
+       _XFR16 :VLMIN,:RES    ; VLA < VLMIN -> VLMIN
+       JMP _DONE\?
+_KEEP\? _XFR16 :VLA,:RES
+_DONE\? EQU *
+       .ENDM
 ```
 
 For sine/cosine table generation and squared-distance helpers, use

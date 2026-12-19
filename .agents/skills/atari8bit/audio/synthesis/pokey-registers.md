@@ -120,6 +120,6 @@ LDA #$03   ; bits 0+1: enable keyboard scan and debounce
 STA SKCTL  ; restore the OS keyboard-scan state
 ```
 
-SKCTL bit 4 enables serial output and bit 5 selects the 1.79 MHz serial clock; the OS sets `SKCTL = $03` at cold start and switches modes during SIO/cassette I/O. Audio itself does not need SKCTL, but restore `$03` after any SIO or cassette operation that reconfigured POKEY.
+SKCTL bits 4-6 select the serial clocking mode (SIO uses them); the OS sets `SKCTL = $03` at cold start and switches modes during SIO/cassette I/O. Audio itself does not need SKCTL, but restore `$03` after any SIO or cassette operation that reconfigured POKEY.
 
 ---

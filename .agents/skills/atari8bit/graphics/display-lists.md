@@ -9,5 +9,5 @@ Load only the focused file that matches the task.
 - [shadow-registers.md](display-lists/shadow-registers.md) - §2  Shadow-vs-Hardware Register Gotcha
 - [scroll-timing.md](display-lists/scroll-timing.md) - §2.1  VSCROL Deadline Table
 - [multi-zone-patterns.md](display-lists/multi-zone-patterns.md) - §4  Multi-Zone DLI Patterns
-- [vbi-dli.md](display-lists/vbi-dli.md) - §6  NVBLNV — Deferred VBI via SETVBV/XITVBV
+- [vbi-dli.md](display-lists/vbi-dli.md) - §6  Deferred VBI via SETVBV/XITVBV
 - [4kb-boundary-wrapping.md](display-lists/4kb-boundary-wrapping.md) - §7  4KB Memory Boundary Wrapping & LMS Alignment

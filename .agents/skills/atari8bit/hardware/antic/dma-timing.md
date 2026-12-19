@@ -8,7 +8,7 @@
 |---|---|---|
 | Master crystal | 14.318 18 MHz | 14.187 57 MHz |
 | Machine clock (CPU) | 14.318 18 ÷ 8 = **1.789 773 MHz** | 14.187 57 ÷ 8 = **1.773 447 MHz** |
-| Color clock | 3.579 545 MHz | 4.433 618 MHz ÷ 2 |
+| Color clock (pixel unit) | 3.579 545 MHz (= 2 × CPU) | 3.546 894 MHz (= 2 × CPU; the 4.43 MHz PAL subcarrier is generated separately) |
 | Cycles / scan line | **114** | **114** |
 | Scan lines / frame | 262 (NTSC) | 312 (PAL) |
 | Frame rate | 59.922 71 Hz | 49.860 74 Hz |
@@ -69,23 +69,23 @@ not steal:
 | Job | Bytes / line | Notes |
 |---|---|---|
 | DRAM refresh | 9 | every scan line |
-| PMG (players + missiles) | 5 (single-line) / 10 (double-line) | only when `DMACTL` bits 2-3 are set |
+| PMG (players + missiles) | 5 (1 missile + 4 player bytes) | every scan line when `DMACTL` bits 2-3 are set, in both single- and double-line resolution (missile-only DMA = 1) |
 | Display-list fetch | 1..3 | every line; `LMS`/`JMP`/`JVB` cost 3 |
-| Playfield fetch | 20 / 40 / 48 (narrow / normal / wide) | usually only on the mode line's fetch scanline |
+| Playfield fetch | 32 / 40 / 48 (narrow / normal / wide) for 40-byte modes; 16 / 20 / 24 for 20-byte modes; 8 / 10 / 12 for 10-byte modes | only on the mode line's first scanline (HSCROL on narrow/normal fetches one width larger) |
 | Character glyph fetch | 40 (40-col) / 20 (20-col) per scanline | text modes; screen codes add the same amount on the first scanline |
 
 Example - Mode D (160x96, 2 scanlines/line), normal width, `SDMCTL = $3E` (PAL):
 
 | Scanline | Stolen | Usable CPU cycles |
 |---|---|---|
-| Mode-line first scanline (playfield fetch) | 9 + 5 + 40 + 3 = 57 | ~57 |
+| Mode-line first scanline (playfield fetch) | 9 + 5 + 40 + 1 = 55 (+2 with LMS) | ~57-59 |
 | Mode-line repeat scanline | 9 + 5 = 14 | ~100 |
 
 A DLI that fires on the *last* scanline of its trigger line only gets the
 remainder of that scanline: ~70 usable cycles on a DMA-light repeat scanline,
-~57 on a DMA-heavy pas scanline (see `dli-wsync.md` §3.9). Measured in this
-project: a 55-cycle setup phase fits, the same phase grown to 79 cycles slips
-the whole kernel one scanline.
+~57 on a DMA-heavy fetch scanline (see `dli-wsync.md` §3.9). Measured on a
+Mode D + PMG kernel: a 55-cycle setup phase fits, the same phase grown to 79
+cycles slips the whole kernel one scanline.
 
 **Rule:** with playfield + PMG DMA active, keep one DLI phase at <= ~55 CPU
 cycles, and verify cycle-sensitive splits on hardware or a cycle-accurate

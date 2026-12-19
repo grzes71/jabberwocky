@@ -46,22 +46,17 @@ An 8-bit rotate must not use the incoming carry, so preload it:
 ; 4 bytes, 11 cycles
 ```
 
-### Two-position rotates (the carry-return idiom)
+### Two-position rotate left
 
-`CLC` + `ASL` + `ROL` and `SEC` + `LSR` + `ROR` rotate by **two** positions, not
-one: the bit shifted out by the first shift re-enters at the other end after the
-second.
+`ASL` + `ROL` alone is **not** a rotate by two (bit 6 ends up in carry and bit 1
+is lost). The correct A-only form puts the old bit 7 into bit 0 with `ADC #$80`
+before the final `ROL`:
 
 ```asm
-        clc
-        asl
-        rol                    ; 8-bit rotate left by 2
-; 3 bytes, 6 cycles
-
-        sec
-        lsr
-        ror                    ; 8-bit rotate right by 2
-; 3 bytes, 6 cycles
+        asl                    ; C = b7, A = b6..b0,0
+        adc   #$80             ; bit0 = b7, C = b6
+        rol                    ; A = b5..b0,b7,b6 (rotate left by 2)
+; 4 bytes, 6 cycles; C = NOT b6 afterwards
 ```
 
 ### 9-bit rotate-left via stack

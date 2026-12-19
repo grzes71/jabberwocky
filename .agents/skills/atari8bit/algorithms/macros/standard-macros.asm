@@ -1116,6 +1116,8 @@ _NEXT\?      EQU *
 ; leaving the 16 bit quotient at QUO and
 ; the 16 bit remainder in REM. The value in
 ; location VLA is destroyed.
+; LIMITS: VLB must be < $8000 and the quotient
+; must fit in 16 bits, otherwise the result is wrong.
 ;
 ; On exit: A = ??, X = $FF, Y is unchanged.
 

@@ -33,15 +33,18 @@ Resolution is selected by `DMACTL` bit 4:
 | Double-line | 0 | 1 KB | 128 | One PMG byte covers two scan lines |
 | Single-line | 1 | 2 KB | 256 | One PMG byte covers one scan line |
 
-Common offsets from the PMG base:
+Offsets from the PMG base depend on the resolution:
 
-| Object | Offset |
-|---|---:|
-| Missiles 0-3 (shared area) | `$0300` |
-| Player 0 | `$0400` |
-| Player 1 | `$0500` |
-| Player 2 | `$0600` |
-| Player 3 | `$0700` |
+| Object | Double-line | Single-line |
+|---|---:|---:|
+| Missiles 0-3 (shared area) | `$0180` | `$0300` |
+| Player 0 | `$0200` | `$0400` |
+| Player 1 | `$0280` | `$0500` |
+| Player 2 | `$0300` | `$0600` |
+| Player 3 | `$0380` | `$0700` |
+
+The examples below use **single-line** resolution (`DMACTL` bit 4 set, 2 KB
+aligned `pm_area`).
 
 ## §2 Enable Sequence
 
@@ -86,7 +89,7 @@ init_pmg
         bne   ?clear
 
         lda   #%00111110      ; normal PF + DL DMA + single-line PMG + players + missiles
-        sta   DMACTL
+        sta   SDMCTL          ; OS running: shadow (use DMACTL $D400 with the OS VBI off)
         lda   #%00000011      ; show missiles + players
         sta   GRACTL
         lda   #$00
@@ -141,7 +144,7 @@ Horizontal position registers:
 
 | Register | Address | Purpose |
 |---|---:|---|
-| `PCOLOR0`-`PCOLOR3` | `$02C0-$02C3` | OS shadows for player/missile colors |
+| `PCOLR0`-`PCOLR3` | `$02C0-$02C3` | OS shadows for player/missile colors |
 | `COLPM0`-`COLPM3` | `$D012-$D015` | Hardware colors; write in a DLI for same-line changes |
 | `SIZEP0`-`SIZEP3` | `$D008-$D00B` | Player horizontal size |
 | `SIZEM` | `$D00C` | Two bits per missile size |
@@ -169,7 +172,7 @@ Priority notes:
 - bit 5 enables OR-colour mixing where players overlap
 - bits 6-7 select GTIA modes 9/10/11
 
-Use `PCOLOR0-3`/`GPRIOR` in ordinary frame code when the OS is active. Use
+Use `PCOLR0-3`/`GPRIOR` in ordinary frame code when the OS is active. Use
 `COLPM0-3`/`PRIOR` directly inside a DLI when the change must affect the
 current frame immediately.
 

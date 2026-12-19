@@ -10,17 +10,20 @@ written to `PMBASE` is the high byte of the PMG area.
 - **Double-line resolution** (`DMACTL` bit 4 clear): PMG base must be **1 KB aligned**.
 - **Single-line resolution** (`DMACTL` bit 4 set): PMG base must be **2 KB aligned**.
 
-The standard offsets from `PMBASE` are the same in both resolutions:
+The offsets from `PMBASE` **differ** between the two resolutions:
 
-| Object | Offset from `PMBASE` | Bytes used |
+| Object | Double-line offset (128 B each) | Single-line offset (256 B each) |
 |---|---:|---:|
-| Missiles 0-3 (shared area) | `$0300` | 128 / 256 |
-| Player 0 | `$0400` | 128 / 256 |
-| Player 1 | `$0500` | 128 / 256 |
-| Player 2 | `$0600` | 128 / 256 |
-| Player 3 | `$0700` | 128 / 256 |
+| (unused by ANTIC) | `$0000-$017F` | `$0000-$02FF` |
+| Missiles 0-3 (shared area) | `$0180` | `$0300` |
+| Player 0 | `$0200` | `$0400` |
+| Player 1 | `$0280` | `$0500` |
+| Player 2 | `$0300` | `$0600` |
+| Player 3 | `$0380` | `$0700` |
 
-The smaller byte count is for double-line PMG; the larger is for single-line PMG.
+The whole area is 1 KB (double-line) or 2 KB (single-line); the unused low part
+is free RAM. Using the single-line offsets with double-line DMA (or vice versa)
+is a classic "sprite does not appear / garbage appears" bug.
 
 ### Enable Path
 
@@ -136,10 +139,16 @@ Good practice:
 
 ### When a PMG Register Write Takes Effect
 
-ANTIC fetches an object's PMG data for scanline $N$ during the horizontal blank
-*before* line $N$, so a write to `HPOSP*`, `HPOSM*`, `SIZEP*`, `SIZEM`, `COLPM*` or
-`COLPF3` **during scanline $N$ only shows up from scanline $N+1$**. Writes never land
-on the line they are executed in.
+GTIA applies a register write at the beam position where it happens: a
+`COLPM*`/`COLPF*` change in the middle of the visible line changes the colour from
+that point on (this is how mid-line colour splits work), and an `HPOSP*` change can
+re-trigger or cut a player on the same line. Graphics data (`GRAFP*`) for a line is
+loaded by PMG DMA during the horizontal blank before it.
+
+In DLI kernels the practical rule is therefore: writes made right after
+`STA WSYNC` land in horizontal blank and take effect for the **whole next scan
+line**; writes made later during scanline $N$ (after the object was already drawn
+on that line) are only seen from scanline $N+1$.
 
 Consequences when a DLI reprograms objects per band/row:
 
@@ -170,5 +179,5 @@ Typical safe split for a Mode D band (DLI triggered on line $2L-2$):
 ```
 
 Keep that batch inside the DMA-aware per-scanline budget (see
-`../../antic/dma-timing.md`); moving work one scanline earlier "to save cycles" changes
+`../antic/dma-timing.md`); moving work one scanline earlier "to save cycles" changes
 *when* the values appear, which is usually the bug, not the fix.

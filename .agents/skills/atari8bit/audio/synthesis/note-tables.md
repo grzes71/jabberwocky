@@ -35,11 +35,14 @@ The following table provides pre-computed AUDF divider values for musical notes 
 | A♯₅  | $07  | A♯₆  | $03  | A♯₇  | $01  | A♯₈  | $00  |
 | H₅   | $07  | H₆   | $03  | H₇   | $01  | H₈   | $00  |
 
-The European notation uses H for B-natural and B for B-flat. The following B-flat aliases match the H entries above:
+The table uses German/Polish notation, where H is B-natural (and B would be
+B-flat). For English note names define aliases B_n = H_n (one equate per line
+in MADS); the A♯ entries are the B-flats:
 
 ```asm
-B_0 equ H_0    B_1 equ H_1    B_2 equ H_2    B_3 equ H_3
-B_4 equ H_4    B_5 equ H_5    B_6 equ H_6    B_7 equ H_7    B_8 equ H_8
+B_0 = H_0
+B_1 = H_1
+; ... up to B_8 = H_8
 ```
 
 ### Usage

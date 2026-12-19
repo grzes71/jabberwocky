@@ -1,6 +1,6 @@
 # Vbi Dli
 
-## §6  NVBLNV — Deferred VBI via SETVBV/XITVBV
+## §6  Deferred VBI via SETVBV/XITVBV
 
 Register a deferred VBI with `SETVBV`, and exit it with `XITVBV` rather than
 `RTI` so the OS completes the normal VBI chain correctly.
@@ -11,6 +11,7 @@ Register a deferred VBI with `SETVBV`, and exit it with `XITVBV` rather than
         ldy #<vbi_deferred
         lda #$07               ; 7 = deferred vertical blank
         jsr SETVBV
+        rts                    ; (do not fall through into the handler)
 
 vbi_deferred
         ; ... VBI work ...

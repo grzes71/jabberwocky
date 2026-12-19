@@ -23,7 +23,16 @@ Common windows:
 | `$BFFA-$BFFF` | Cartridge vectors / signature area in many formats |
 | `$D500-$D5FF` | `CCTL` cartridge control space, often used for bank switching or cart-side registers |
 
-`CARTCS` (`$BFFA`) is the two-byte cartridge cold-start address the OS executes; `CARTAD` (`$BFFE`) is the two-byte cartridge start vector used during initialization. `RD4` and `RD5` are the strobes for the lower and upper 8K windows.
+Left-cartridge header at the end of the `$A000-$BFFF` window (the right/`$8000` cart uses `$9FFA-$9FFF` the same way on the 800):
+
+| Address | Name | Meaning |
+|---|---|---|
+| `$BFFA/$BFFB` | `CARTCS` | Run address: the OS jumps here after initialization when the option byte allows it |
+| `$BFFC` | `CART` | Must be `$00` — a non-zero value means "no cartridge" |
+| `$BFFD` | `CARTFG` | Option byte: bit 0 = boot the disk first, bit 2 = start the cartridge (jump to `CARTCS`), bit 7 = diagnostic cartridge (taken over before OS init) |
+| `$BFFE/$BFFF` | `CARTAD` | Init address, called with `JSR` during power-up/RESET initialization (point it at an `RTS` if unused) |
+
+`RD4` and `RD5` are the strobes for the lower and upper 8K windows.
 
 On the 800, the left physical slot corresponds to the `$A000-$BFFF` window and the right slot to `$8000-$9FFF`; the 400 has only the left slot. XL/XE-class machines expose a single edge connector but still use the same two logical 8K windows.
 

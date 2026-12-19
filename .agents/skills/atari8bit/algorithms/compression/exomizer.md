@@ -18,7 +18,7 @@ Decrunch direction and memory:
   lets the same loop read from memory or from a forward-only stream.
 - In-place decrunching is allowed: choose a destination that does not overwrite
   data still to be decrunched. There is no separate window or dictionary.
-- Decrunchers do not touch the zero page.
+- The decrunchers keep their state in a handful of zero-page bytes (relocatable via the `zp` symbols in the decruncher source) — reserve them.
 
 Size and speed knobs:
 

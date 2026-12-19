@@ -50,6 +50,6 @@ any single bit:
 ```
 
 On 65C02/65816 a real `BIT #imm` exists, but it only updates Z from `A & imm`
-(see `math/65816-math.md`); it does not load N/V from the operand.
+(see `../math/65816-math.md`); it does not load N/V from the operand.
 
 ---

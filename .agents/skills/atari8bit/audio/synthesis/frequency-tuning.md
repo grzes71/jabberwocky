@@ -64,43 +64,43 @@ for a new pitch to take effect.
 
 ---
 
-### PDM Best Practices — Cycle-Perfect Timing
+### PDM / PCM Best Practices — Cycle-Constant Timing
 
-PDM tolerates no unpredictable variation in code-path length.  Every entry/exit
-path through the sample ISR must take exactly the same number of cycles regardless
-of which branches are taken. One cycle of extra latency on a single sample shifts
-the LSB slot phase, producing audible phase-ringing/ghosting.
+Sample output must leave the CPU at exactly the same interval every time: every
+path through the output routine needs the same cycle count regardless of which
+branches are taken, otherwise the jitter is audible as noise or a metallic ring.
+
+Two-channel output (two POKEY voices in volume-only mode whose levels add) is
+best driven from **precomputed tables**, because the two nibbles of one sample
+need different processing and recomputing them per sample costs cycles:
 
 ```asm
-; ----
-; Cycle-counted PDM sample ISR path (NMOS 6502, no page crossing on LDA)
-; ----
-;   LDA (zp),Y          5 cycles  (load 8-bit sample)
-;   4 × LSR             8 cycles  (MSB nibble)
-;   ORA #$10            2 cycles  (forced volume-only output)
-;   STA AUDC1           4 cycles  (output MSB)
-;   AND #$0F            2 cycles  (extract LSB nibble)
-;   ORA #$10            2 cycles  (LSB forced output)
-;   STA AUDC2           4 cycles  (pulse LSB channel)
-;   INY                 2 cycles
-;   BNE taken           3 cycles  (2 when not taken — pad with one NOP)
-;   RTI                 6 cycles
-;   Total              38 cycles  — identical on every path
-;---
-
-; ─── Hardware state required before PDM ISR entry ───
-;   STA DMACTL ($D400)  $00 — screen DMA steals cycles unpredictably
-;   STA NMIEN  ($D40E)  $00 — no DLI/VBI can pre-empt the ISR
-;   SEI                     — no POKEY timer IRQ may fire mid-pattern
-; ────────────────────────────────────────────────────
-
-; Each BCC/BCS/BNE/BEQ pair must perform exactly identical
-; path extensions so that the branch-taken and branch-not-taken totals match.
+; Cycle-constant two-voice output (NMOS 6502, tables page-aligned,
+; ptr page-aligned so (ptr),y never crosses a page inside one run)
+;   LDA (ptr),Y     5   packed sample / table index
+;   TAX             2
+;   LDA vol_a,X     4   precomputed level for voice A, already ORed with $10
+;   STA AUDC1       4
+;   LDA vol_b,X     4   precomputed level for voice B, already ORed with $10
+;   STA AUDC2       4
+;   INY             2   (handle the page step on a cycle-balanced path)
 ```
 
-Without all three hardware-lock steps (`STA DMACTL`; `STA NMIEN`; `SEI`) the ISR
-path length is non-deterministic. A single stolen DMA cycle shifts the LSB slot
-boundary by 1/Nth of a carrier period, producing a comb-filter notch or phase-skip
-that is audible as a metallic ping.
+The two voices have **equal weight** (their volumes simply add, 0..30), so they
+do not give an "MSB + LSB" 8-bit DAC; build `vol_a`/`vol_b` from a measured
+level table (Altirra/real hardware) if you want more than ~31 levels.
+
+Hardware state for constant latency:
+
+- `DMACTL = 0` (`SDMCTL = 0` with the OS running) — screen and PMG DMA steal cycles
+  at line-dependent positions.
+- `NMIEN = 0` — no DLI/VBI can delay a sample.
+- If samples are clocked by a **POKEY timer IRQ**, do *not* `SEI` (that would block
+  the timer IRQ itself); the IRQ entry already masks further IRQs. If samples are
+  clocked by a **polling loop** (timer status, `VCOUNT`, or a counted delay), use
+  `SEI` so no IRQ steals time.
+
+A single stolen DMA cycle shifts the output edge, producing a comb-filter notch or
+phase-skip that is audible as a metallic ping.
 
 ---

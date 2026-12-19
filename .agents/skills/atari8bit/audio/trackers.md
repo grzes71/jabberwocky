@@ -124,7 +124,10 @@ start   ldx #<MODUL
         lda #0                  ; song line
         jsr RASTERMUSICTRACKER  ; init
 
-loop    jsr RASTERMUSICTRACKER+3 ; play once per frame or music tick
+loop    lda 20                  ; RTCLOK+2, incremented by the OS VBI
+wait    cmp 20
+        beq wait                ; wait for the next frame
+        jsr RASTERMUSICTRACKER+3 ; play once per frame
         jmp loop
 
 stop    jsr RASTERMUSICTRACKER+9 ; silence

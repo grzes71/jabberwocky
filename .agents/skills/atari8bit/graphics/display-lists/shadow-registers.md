@@ -2,7 +2,7 @@
 
 ## §2  Shadow-vs-Hardware Register Gotcha
 
-The OS maintains shadow registers in page 2 (e.g. `PCOLR0=$02C0`, `COLOR0=$02C4`, `GPRIOR=$026F`). Every VBI the OS copies every shadow register to its corresponding hardware register. Changes to shadow registers *during a DLI* are NOT reflected in hardware until the next VBI.
+The OS maintains shadow registers in page 2 (e.g. `PCOLR0=$02C0`, `COLOR0=$02C4`, `GPRIOR=$026F`). Every VBI (stage 2, skipped while `CRITIC` is set) the OS copies the shadow registers to their hardware registers. Changes to shadow registers *during a DLI* are NOT reflected in hardware until the next VBI.
 
 **Rule:** write to `$D0xx` hardware registers in DLI; write to `$02xx` shadow registers only in VBI or main code.
 
@@ -23,10 +23,12 @@ dli_arm_irq
 ?wait   dex
         bne ?wait
         sta STIMER             ; reset POKEY timers at known cycle
-        lda #1
-        sta SKCTL              ; restore keyboard scan
-        lda #4
-        sta IRQEN              ; enable selected POKEY timer IRQ
+        lda #3
+        sta SKCTL              ; restore keyboard scan + debounce (OS value)
+        lda POKMSK             ; $10: OS copy of IRQEN
+        ora #4
+        sta POKMSK             ; keep the OS copy in sync, or the OS IRQ
+        sta IRQEN              ; handler drops the timer bit; enable timer 4
 
         pla
         tax
