@@ -19,8 +19,8 @@ This file covers the memory map and system architecture for the Atari 8-bit in f
 
 | Out of scope | See instead |
 |---|---|
-| DMA contention and cycle-stealing budget | §03-antic (ANTIC DMA section) |
-| SIO DCB structure and frame format | §07-disk-file (SIO section) |
+| DMA contention and cycle-stealing budget | `hardware/antic/dma-timing.md` |
+| SIO DCB structure and frame format | `system/storage.md` §7.1 |
 
 **Tip:** browse the Quick-lookup table below first; the § labels are clickable in most markdown viewers.
 
@@ -163,12 +163,21 @@ On XL/XE computers, `PORTB ($D301)` controls ROM visibility and, on 130XE-class 
 | 4 | CPU bank-window select | `1` = main RAM at `$4000-$7FFF`, `0` = selected extended bank for CPU |
 | 5 | ANTIC bank-window select | `1` = ANTIC sees main RAM, `0` = ANTIC sees the selected extended bank |
 | 6 | XEGS built-in game ROM | On XEGS only: `0` = game ROM visible at `$A000-$BFFF` when BASIC is off |
-| 7 | Self-test control | Preserve unless you intentionally enter or leave self-test |
+| 7 | Self-test control | `0` = self-test ROM visible at `$5000-$57FF` (only while bit 0 = 1); keep it `1` |
 
 `PORTB` is machine-dependent beyond the stock 130XE definition. XEGS and third-party RAM expansions can reuse additional bits, so save the original value and restore it when you are done.
 
+**Before turning the OS ROM off, take over the interrupts.** With bit 0 = 0 the
+CPU fetches the NMI/IRQ vectors from the RAM under `$FFFA-$FFFF`; an NMI (VBI
+every frame!) arriving before you have put valid vectors there crashes the
+machine. Use `SEI` + `NMIEN = 0` around the switch and install RAM vectors (see
+`system/os-hardening.md` §9.1), or keep the OS ROM on.
+
 ```asm
         ; Example: disable OS and BASIC, preserving all other PORTB state
+        sei
+        lda #0
+        sta NMIEN             ; no VBI/DLI while the vectors are RAM
         lda PORTB
         pha
         and #$FE              ; bit 0 = 0 -> OS off
@@ -178,7 +187,10 @@ On XL/XE computers, `PORTB ($D301)` controls ROM visibility and, on 130XE-class 
         ; ... RAM-only work here ...
 
         pla
-        sta PORTB
+        sta PORTB             ; OS ROM back
+        lda #$40
+        sta NMIEN             ; OS VBI back on (add $80 if you use DLIs)
+        cli
 ```
 
 ### 130XE extended RAM window

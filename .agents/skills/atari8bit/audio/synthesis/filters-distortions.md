@@ -62,8 +62,10 @@ pre_process:
     lsr
     clc
     adc dither_bit            ; 0 or 1, e.g. from a random-bit source, for dithering
-    and #$0F                  ; stay inside 0-15
-    ora #$10                  ; bit 4 = volume-only output
+    cmp #$10                  ; 15+1 would wrap to 0 (a loud click): clamp
+    bcc @ok
+    lda #$0F
+@ok ora #$10                  ; bit 4 = volume-only output
     rts
 ```
 

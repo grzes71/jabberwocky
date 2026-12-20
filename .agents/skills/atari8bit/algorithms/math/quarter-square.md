@@ -25,7 +25,10 @@ bit was set.
 
 The table holds `floor(n*n/4)` for `n = 0..510` (511 entries, 1022 bytes); the
 9th bit of `a+b` selects the second table page, so no cases are lost. The
-routine below was verified exhaustively over all 65536 operand pairs.
+routine below was verified in a 6502 emulator (py65) on ~4500 operand pairs
+spread over the whole range, including `1*255` and `255*255`. (An earlier
+version patched only the low byte of the `|a-b|` lookups and returned wrong
+products.)
 
 ```asm
 ; sq_lo/sq_hi: floor(n*n/4), n = 0..510
@@ -64,14 +67,10 @@ qs_p1   lda   $ffff,y         ; floor((a+b)^2/4) low
         sta   qs_p2+2
 qs_p2   lda   $ffff,y         ; floor((a+b)^2/4) high
         sta   RESULT+1
-        lda   #<sq_lo
-        sta   qs_p3+1
-        ldy   qs_d
-qs_p3   lda   $ffff,y         ; floor((a-b)^2/4) low
+        ldy   qs_d            ; |a-b| < 256: plain indexed reads
+        lda   sq_lo,y         ; floor((a-b)^2/4) low
         sta   TMP
-        lda   #<sq_hi
-        sta   qs_p4+1
-qs_p4   lda   $ffff,y         ; floor((a-b)^2/4) high
+        lda   sq_hi,y         ; floor((a-b)^2/4) high
         sta   TMP+1
         sec
         lda   RESULT
@@ -83,7 +82,7 @@ qs_p4   lda   $ffff,y         ; floor((a-b)^2/4) high
         rts
 ```
 
-Cost: 117 bytes of code, 151 cycles, 1022 bytes of table. Because the base
-operands are patched for every call, run it from writable RAM.
+Cost: about 105 bytes of code, ~120 cycles, 1022 bytes of table. Because the
+`a+b` lookups patch their base operands, run it from writable RAM.
 
 ---

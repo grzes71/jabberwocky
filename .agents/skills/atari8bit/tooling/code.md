@@ -10,6 +10,8 @@ description: >-
 > **Key items:** sieve, Tetris (1065-line GETRIS engine), RLE depacker, GTIA9++ boilerplate, 40x40 CHBASE, demoscene index
 > **Scope:** Ready-to-read Atari 8-bit code patterns: small programs, RLE, display-list tricks, demoscene techniques, VBXE production patterns, and MADS idioms.
 
+> **File paths** in this catalog (`sieve.asm`, `compression/rle/rle.asm`, `Boot.asm`, …) refer to the MADS distribution's `examples/` directory, which is **not** part of this repository. Use the snippets and descriptions here; do not try to open those paths locally.
+
 ## Quick-lookup
 
 | Need | See § |

@@ -80,7 +80,16 @@ This skill is self-contained. The topic files below are the available reference 
 - Accumulator addressing is written bare: `asl`, `lsr`, `rol`, `ror` (`ASL A` is rejected with "Undeclared label A").
 - 65816 code requires `opt c+`; register widths are declared with `.a8`/`.a16`/`.i8`/`.i16` (which emit `SEP`/`REP`) or `.longa on|off`/`.longi on|off` (width assumption only, no code emitted).
 - Labels beginning with `?` must start in column 0 (or `opt ?+` for MAE-style locals); other labels are normally written in column 0 too — an indented label must end with `:` (a bare indented name is parsed as a mnemonic/macro). Pseudo-commands like `org`, `dta`, `ins`, `ift` take **no** leading dot.
-- Verify snippets with the project MADS (`Makefile` pins the binary); test files belong in a scratch directory, never in this skill.
+- Strings: `'ABC'` / `c'ABC'` emit **ATASCII**, `"ABC"` / `d'ABC'` emit **internal screen codes** (`"A"` = `$21`). Text passed to CIO needs single quotes; bytes poked into screen RAM need double quotes.
+- `<` and `>` bind tighter than binary `+`/`-`: `#<msg_end-msg` is `(<msg_end)-msg` and fails with *Value out of range*. Write `#<(msg_end-msg)`.
+- Local labels: `?name` (MAE style) or `@name`; inside `.MACRO` bodies this library uses `\?` suffixes.
+- Verify snippets with the project MADS (`Makefile` pins the binary); test files belong in a scratch directory, never in this skill. For runtime checks, the sibling `py65` skill runs assembled code in a 6502 emulator.
+
+## Trust Notes
+
+- Facts marked "verified" were checked by assembling with MADS and/or running in py65; cycle-exact raster timing (DLI/WSYNC budgets) still needs Altirra or real hardware.
+- `exotics/` (VBXE, FujiNet, Sophia/Rapidus) and `algorithms/3d-graphics/` summarise third-party material and were only spot-checked; confirm register details against the vendor documentation before relying on them.
+- `tooling/code.md` and several "source note" lines refer to files of the MADS distribution's `examples/` tree, not to files in this repository.
 
 ## Navigation Rules
 

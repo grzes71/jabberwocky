@@ -2,13 +2,13 @@
 
 ## 1.2  Undocumented 6502 Opcodes
 
-All NMOS-only. None operate on the 65C02/65C816. Opcodes from the the reference manual full opcode table.
+All NMOS-only. None operate on the 65C02/65C816 (there they are NOPs or new instructions).
 
 ---
 
 ### Merged RMW + ALU opcodes (stable)
 
-| Canonical name | Opcode | BF equivalent | Description |
+| Canonical name | Opcode | Equivalent | Description |
 |---|---|---|---|
 | DCP | `$C3/$C7/$CF/$D3/$D7/$DB/$DF` | DEC+CMP | Decrement memory, then compare A with result |
 | ISC / ISB | `$E3/$E7/$EF/$F3/$F7/$FB/$FF` | INC+SBC | Increment memory, then `SBC`; decimal-sensitive |
@@ -17,7 +17,7 @@ All NMOS-only. None operate on the 65C02/65C816. Opcodes from the the reference 
 | SRE | `$43/$47/$4F/$53/$57/$5B/$5F` | LSR+EOR | Shift right, then EOR |
 | RRA | `$63/$67/$6F/$73/$77/$7B/$7F` | ROR+ADC | Rotate right, then `ADC`; decimal-sensitive |
 
-Full opcode map (all 256 encodings): see the the reference manual full opcode map (Tables 2/3/4).
+Undocumented NOPs: 1-byte `$1A/$3A/$5A/$7A/$DA/$FA`, 2-byte `$80/$82/$89/$C2/$E2` and `$04/$44/$64/$14/$34/$54/$74/$D4/$F4`, 3-byte `$0C/$1C/$3C/$5C/$7C/$DC/$FC` (the zp/abs forms perform a read — avoid read-sensitive I/O addresses). `$EB` is an alias of `SBC #imm`.
 
 ---
 

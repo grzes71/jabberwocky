@@ -88,7 +88,8 @@ stick_snapshot
         and   #$0f             ; isolate active-low direction bits
         cmp   last_stick
         beq   ?unchanged
-        jsr   stick_changed     ; process new directions
+        sta   last_stick        ; remember it before processing
+        jsr   stick_changed     ; process new directions (A = new nibble)
 ?unchanged
          rts
 ```
@@ -192,16 +193,19 @@ XEP80: an SIO device with its own 80-column handler (`E:` plus special commands)
 An ST/Amiga-style mouse puts one 2-bit Gray-code pair per axis on the port nibble (X on bits 0-1, Y on bits 2-3; the Amiga mouse drives the Y pair inverted). Sample the nibble at a rate higher than the mouse can move (once per VBI is enough for a cursor) and step by the signed delta for `(previous pair << 2) | new pair`:
 
 ```asm
-; index = old_pair*4 + new_pair → signed step;
-; a two-state jump (indices 2, 7, 8, 13) means a lost sample: treat it as 0
+; index = old_pair*4 + new_pair -> signed step for the Gray sequence
+; 00 -> 01 -> 11 -> 10 -> 00 (= +1 each; reverse = -1; flip the sign if the
+; axis turns out inverted). A two-state jump (indices 3, 6, 9, 12) means a
+; lost sample: treat it as 0
 mouse_step
-        .byte  0,  1,  0, -1
-        .byte -1,  0,  1,  0
-        .byte  0, -1,  0,  1
-        .byte  1,  0, -1,  0
+        .byte  0,  1, -1,  0
+        .byte -1,  0,  0,  1
+        .byte  1,  0,  0, -1
+        .byte  0, -1,  1,  0
 
 ; add the signed step in A (-1/0/+1) to the 16-bit counter acc_lo/acc_hi
 add_step
+        cmp   #0               ; N/Z from A (caller's flags may be stale)
         bmi   ?minus
         beq   ?done            ; 0 → nothing to add
         inc   acc_lo           ; +1
@@ -251,7 +255,7 @@ The OS copies every key it accepts into the `CH` shadow (and the locked modifier
 * **`SHFLOK ($02BE)`** (702): Shift/Control lock flags — bit 6 (`$40`) = shift (caps) lock active, bit 7 (`$80`) = control lock active. Held modifier keys are not shadowed here: they appear as the `$40`/`$80` bits of `KBCODE`/`CH`.
 * **`CRSINH ($02F0)`** (752): Cursor-inhibit flag — `0` = cursor displayed, non-zero = cursor hidden.
 
-**Polling Zero-Page Shadow Example:**
+**Polling the `CH` Shadow Example:**
 ```asm
 poll_keyboard
         lda CH                 ; OS keyboard shadow at $02FC
@@ -275,8 +279,8 @@ For custom keyboard matrix decoding or when the OS ROM is disabled, POKEY regist
   - Bit 6: Shift modifier status (`1` = Shift is down / value + `$40`).
   - Bit 7: Control modifier status (`1` = Control is down / value + `$80`).
 * **`SKSTAT ($D20F)`** (read side of SKCTL): Status register.
-  - Bit 2: Key-down status (the last key is still pressed).
-  - Bit 3: Shift key status.
+  - Bit 2: Key-down status — `0` while the last key is still pressed (active low).
+  - Bit 3: Shift key status — `0` while SHIFT is held (active low).
   - Bit 5: Keyboard over-run — a key was pressed before the previous code was read. Bits 5–7 are error latches: they read as `1` when clear and are reset to `1` by a write to `SKRES ($D20A)`.
 * **`SKCTL ($D20F)`**: Control register (Write-only).
   - Writing `$03` enables both the keyboard scanner and debounce logic (required for hardware polling). Bit 2 selects the fast pot scan.
@@ -296,6 +300,10 @@ poll_key_hardware
         beq ?nothing_new       ; unchanged → no new key
         sta last_kbcode
         rts                    ; A = new scan code (bit 6 = SHIFT, bit 7 = CTRL)
+; Caveat: comparing KBCODE with the previous value cannot see the same key
+; pressed twice. For real key events poll IRQST bit 6 (keyboard IRQ pending,
+; active low; re-arm by clearing and setting IRQEN bit 6) or watch SKSTAT bit 2
+; go 1 -> 0 (key went down).
 ?nothing_new
         lda #$FF               ; return $FF indicating no new keypress
         rts

@@ -43,7 +43,46 @@ description: >-
         sta PORTB             ; restore original banking
 ```
 
-When OS ROM is off, hardware NMI/IRQ can still occur, but OS entry points such as `CIOV`, `SIOV`, `SETVBV`, and `XITVBV` are unavailable until ROM is visible again.
+When OS ROM is off, hardware NMI/IRQ still occur, but the CPU now reads the
+NMI/IRQ vectors from the RAM at `$FFFA-$FFFF`, and OS entry points such as `CIOV`,
+`SIOV`, `SETVBV`, and `XITVBV` are unavailable until ROM is visible again. The
+snippet above is only safe if interrupts are already handled (see below).
+
+### Taking over the machine (OS ROM permanently off)
+
+```asm
+take_over
+        sei                   ; no IRQs
+        lda #0
+        sta NMIEN             ; no NMIs while the vectors are invalid
+        lda #$FE              ; OS ROM off, BASIC off, self-test off
+        sta PORTB
+        lda #<nmi
+        sta $FFFA
+        lda #>nmi
+        sta $FFFB
+        lda #<irq
+        sta $FFFE
+        lda #>irq
+        sta $FFFF
+        lda #$40              ; VBI (add $80 for DLIs)
+        sta NMIEN
+        ; keep SEI unless irq handles POKEY/PIA sources
+        rts
+
+nmi     bit NMIST             ; N = DLI, V = VBI
+        bpl ?vbi
+        jmp (VDSLST)          ; or handle the DLI inline
+?vbi    pha                   ; ... own frame work: no OS shadows are copied now
+        sta NMIRES            ; acknowledge (any value)
+        pla
+        rti
+irq     rti                   ; or service POKEY IRQs (clear the IRQEN bit)
+```
+
+With the OS gone nothing copies shadow registers (`SDMCTL`, `SDLSTL`, `COLORx`,
+`CHBAS`, `GPRIOR`…) to hardware: write `DMACTL`, `DLISTL/H`, `COLPFx`… directly,
+and read joystick/console hardware registers instead of `STICKn`/`STRIGn`.
 
 ### Trampoline rule
 

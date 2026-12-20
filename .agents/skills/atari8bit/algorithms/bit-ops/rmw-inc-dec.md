@@ -30,12 +30,14 @@ change the NMI mask:
 
 ```asm
         inc   $d40e            ; writes $00 -> DLI and VBI disabled (block NMI)
-        dec   $d40e            ; writes $FE -> DLI enabled only
+        dec   $d40e            ; writes $FE -> bits 7+6 set: DLI and VBI enabled
         lsr   $d40e            ; writes $7F -> VBI enabled only
 ```
 
-`INC $D40E` is the compact "block NMIs" idiom; `DEC $D40E` re-enables the DLI,
-and `LSR $D40E` enables only the VBI. These depend on the floating-bus read value
+`INC $D40E` is the compact "block NMIs" idiom; `DEC $D40E` re-enables both DLI
+and VBI (`$FE` has bits 7 and 6 set, i.e. the same as `$C0`), and `LSR $D40E`
+enables only the VBI. Because of the double write, every form briefly writes
+`$FF` (both enabled) first. These depend on the floating-bus read value
 and on the double write, so treat them as Atari-specific behaviour.
 
 Do not confuse this with `NMIRES ($D40F)`: writing any value there **clears** the
@@ -44,7 +46,7 @@ latched NMI status bits (`NMIST`); it does not raise an NMI.
 **Practical patterns:**
 ```asm
         inc   $d40e            ; block DLI/VBI
-        dec   $d40e            ; allow DLI again
+        dec   $d40e            ; allow DLI + VBI again
 ```
 
 ---

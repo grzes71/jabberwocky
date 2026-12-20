@@ -4,8 +4,11 @@
 
 ### 3.3.1 Vertical coarse scrolling
 
-Keep the VS bit set on each mode line in the scrolling region. When `VSCROL`
-wraps, move the **first LMS address** of the region by one logical row.
+Keep the VS bit set on each mode line in the scrolling region **except the
+last one**: the first line *without* VS after the region is the buffer line
+that absorbs the scroll (it shows scan lines `0..VSCROL`). If every line has VS
+set, the screen height changes as `VSCROL` changes. When `VSCROL` wraps, move
+the **first LMS address** of the region by one logical row.
 
 ```asm
 ; Scroll viewport DOWN one row in a 40-byte-wide region
@@ -58,8 +61,13 @@ With a normal linear screen buffer, that means shifting the start address of
 all rows by **one byte per coarse step**. In a page-per-line layout, you usually
 adjust the low byte of each LMS independently.
 
+Convention below: "left" means the **viewport** moves left, so the picture
+moves right (`HSCROL` increments also move the picture right).
+
 ```asm
-; Scroll all 22 LMS addresses one byte left in a page-per-line layout
+; Viewport one byte left: decrement the low byte of all 22 LMS addresses
+; (page-per-line layout; LMS operand low bytes start at dlist_lms_mode4+4,
+; one 3-byte LMS instruction per row)
 coarse_scroll_left
         ldy #22
         ldx #4
@@ -98,7 +106,7 @@ fine_scroll_left
 | Rule | Explanation |
 |---|---|
 | Narrow/normal fetch one width larger | ANTIC fetches extra data as the scroll buffer |
-| Wide playfield has no wider buffer | use wide DMA explicitly if you need wide + scroll |
+| Wide playfield fetch does not grow | with HSCROL on a wide line ANTIC fetches the normal wide amount; the scrolled-in edge falls in the overscan area |
 | GTIA 9/10/11 | use **even** HSCROL values so GTIA pixel pairing stays correct |
 | Mid-line changes | safe updates belong in HBLANK / `WSYNC`, not in active display |
 

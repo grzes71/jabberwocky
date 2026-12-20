@@ -39,13 +39,13 @@ description: >-
 ### Frame format
 
 ```
-[LEADER] [DEVICE_ID (1)] [COMMAND_FRAME] [ACK/NACK] [DATA_FRAME(s)] [STATUS_FRAME]
+[COMMAND_FRAME] [ACK/NAK] [DATA_FRAME (write)] [ACK/NAK] [COMPLETE/ERROR] [DATA_FRAME (read)]
 ```
 
 | Field | Value |
 |---|---|
-| Device ID | Unit address: $31–$3F disk (D1:–D8: = $31–$38), $40–$4F printer, $60 cassette, $70+ third-party |
-| Leader | A run of `$55` bytes; the frame begins at the first byte that is not `$55` |
+| Device ID | `$31-$38` disk D1:-D8: (`$31-$3F` with D9:-D15: capable DOSes), `$40-$43` printer, `$50-$53` 850 R: ports, `$70-$7F` FujiNet `N:` units; `$60` is used only in the DCB for the cassette, which is not addressed over the command line |
+| Leader | Cassette records only: each record starts with two `$55` speed-calibration bytes. Disk/peripheral SIO frames have no leader |
 | COMMAND frame | 5 bytes: Device ID + command byte + AUX1 + AUX2 + checksum, sent while COMMAND is asserted low |
 | ACK/NACK | 1 byte from the device: ACK `$41` (`'A'`) or NAK `$4E` (`'N'`) |
 | DATA frame | Data bytes + one-byte checksum |
@@ -127,7 +127,15 @@ find_free_iocb
 | INIT vector | segment writes `$02E2/$02E3`; DOS calls it after loading that segment |
 | RUN vector | segment writes `$02E0/$02E1`; DOS jumps there after loading completes |
 
-XEX files are the native Atari binary format. A file may contain several load segments. `$FF $FF` is a marker, not a universal per-block command byte; after it, the loader expects start/end address pairs and raw bytes. DOS 2.x refuses segments that load below `$0700` (the DOS/MEMLO area), so a normal executable's first segment starts at `$0700` or above. For reversing, build a segment map and watch writes to `INITAD ($02E2)` and `RUNAD ($02E0)`.
+XEX files are the native Atari binary format. A file may contain several load segments. `$FF $FF` is a marker, not a universal per-block command byte; after it, the loader expects start/end address pairs and raw bytes. For reversing, build a segment map and watch writes to `INITAD ($02E2)` and `RUNAD ($02E0)`.
+
+Loader semantics and assembler implications:
+
+- The file must start with `$FF $FF`; later segments may omit it (many tools still emit it before every segment).
+- DOS does **not** range-check segments: one that loads below `MEMLO` (`$02E7`; roughly `$1D00`-`$2000` with a DOS 2.x-class DOS resident, depending on DOS and buffer count) silently overwrites DOS/DUP and usually crashes the loader. Typical programs start at `$2000` or higher; DOS-less loaders (xBIOS, Altirra's boot loader) allow lower addresses.
+- The loader clears `INITAD` before each segment and does `JSR (INITAD)` after a segment if it was written — init code must end with `RTS`. After the last segment it does `JMP (RUNAD)` (or returns to DOS if `RUNAD` was never set). MADS: `ini addr` / `run addr`.
+- Every MADS `ORG` can become a separate segment. A file may contain no code at all (display list + screen data + shadow registers).
+- Do not assume the first loaded address is code; find the entry from `INITAD`, `RUNAD`, or a boot loader jump.
 
 ---
 
@@ -137,7 +145,7 @@ XEX files are the native Atari binary format. A file may contain several load se
 |---|---|
 | ATR magic | `$96 $02` (little-endian `$0296`); the header is 16 bytes |
 | Paragraph count | Word at +2: image size in 16-byte paragraphs, excluding the 16-byte header (high word at +6) |
-| Sector size | Word at +4: 128 bytes (SD) or 256 bytes (DD); `0` = unknown |
+| Sector size | Word at +4: 128 bytes (SD) or 256 bytes (DD) (512 on some SpartaDOS/hard-disk images) |
 | Sector count | `(file size − 16) / sector_size`; when the sector size is 256 the three boot sectors are normally 128 bytes each, giving `(file size − 400) / 256 + 3` |
 
 Boot and loader notes:
@@ -146,6 +154,7 @@ Boot and loader notes:
 - Boot disks may load code before any DOS filesystem is active.
 - Custom loaders often bypass CIO and call `SIOV` with direct sector commands.
 - Directory entries are DOS-dependent; do not infer MyDOS/SpartaDOS/DOS 2.x layout without identifying the DOS.
+- For DD image layouts (short/even/packed/full boot sectors) and copy-protection notes see `tooling/reversing.md` §2.
 
 ---
 
@@ -197,6 +206,8 @@ dcb_aux     = $030a         ; DAUX1/DAUX2 — sector number
         sta dcb_cmd
         lda #$40               ; DSTATS = transfer from device to computer
         sta dcb_stats
+        lda #$07               ; DTIMLO = timeout in seconds (SIOV does not set it)
+        sta dcb_tim
         mwa #read_buffer dcb_buf
         lda #$80               ; DBYT = 128 bytes
         sta dcb_len
@@ -210,7 +221,7 @@ dcb_aux     = $030a         ; DAUX1/DAUX2 — sector number
         ; ... read_buffer now holds the sector
 ?error  rts
 
-; read_buffer must be sector-aligned: 128 bytes for SD disks (Atari 810 format)
+; read_buffer must hold one full sector: 128 bytes for SD, 256 for DD (no alignment needed)
 ```
 
 **xBIOS vs native CIO:** CIO is the OS-level handler layer (`CIOV`); SIO is the serial-bus layer (`SIOV`). xBIOS bypasses standard DOS file handling and calls SIO through its own vectors and buffer variables.
@@ -245,12 +256,19 @@ Minimum reverse output:
 Boot-sector loaders run before DOS file APIs are active. They normally use
 the OS disk entry or direct `SIOV` calls to read sectors into memory:
 
+Boot header (first 6 bytes of sector 1): the OS reads byte 1 sectors of
+128 bytes to the load address, then `JSR`s to *load address + 6*. That routine
+returns with `C = 0` for success (`C = 1` = boot error); the OS then copies bytes
+4-5 to `DOSINI`, calls `JSR (DOSINI)`, and finally jumps through `DOSVEC`.
+
 ```asm
         org $0700
 boot_hdr
-        .word $0001             ; number of boot sectors to load (1-255)
-        .word boot_hdr          ; load address of the boot block
-        .word $ffff             ; init/entry address ($ffff = none)
+        dta 0                   ; flags (unused, keep 0)
+        dta 1                   ; number of 128-byte boot sectors (1-255)
+        dta a(boot_hdr)         ; load address of the boot block
+        dta a(boot_init)        ; init address -> DOSINI (also called on RESET)
+boot_start                      ; = load address + 6, called by the OS with JSR
 
         lda #$ff
         sta $d301               ; disable BASIC / map RAM on XL/XE
@@ -268,6 +286,8 @@ load    jsr $e453              ; DSKINV — resident disk handler (SIOV is $E459
         ; decrement sector counter...
         jmp load
 error   jmp $e477               ; COLDSV — cold start (reboot)
+boot_init
+        rts                     ; DOSINI target; must exist even if empty
 ```
 
 Use this only for ATR/boot-disk workflows. DOS file APIs are not active yet,
@@ -351,7 +371,7 @@ Supported direct commands:
 | Command | Meaning |
 |---|---|
 | `$21` / `'!'` | format disk |
-| `$22` / `'"'` | format disk using the parameters in AUX1/AUX2 |
+| `$22` / `'"'` | format enhanced (medium) density — 1050-class drives |
 | `$4E` / `'N'` | read the PERCOM block (drive configuration) |
 | `$4F` / `'O'` | write the PERCOM block |
 | `$50` / `'P'` | put sector without verification |

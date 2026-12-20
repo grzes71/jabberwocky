@@ -26,10 +26,10 @@ back the last value written.
 | `$D00F` | `P3PL` | `GRAFP2` | — | Player 3 ↔ players / player 2 graphics |
 | `$D010` | `TRIG0` | `GRAFP3` | `STRIG0 $0284` | Joystick 0 trigger / player 3 graphics |
 | `$D011` | `TRIG1` | `GRAFM` | `STRIG1 $0285` | Joystick 1 trigger / missile graphics |
-| `$D012` | `TRIG2` | `COLPM0` | `PCOLOR0 $02C0` | Joystick 2 trigger / player+missile 0 colour |
-| `$D013` | `TRIG3` | `COLPM1` | `PCOLOR1 $02C1` | Joystick 3 trigger / player+missile 1 colour |
-| `$D014` | `PAL` | `COLPM2` | `PCOLOR2 $02C2` | PAL flag / player+missile 2 colour |
-| `$D015` | — | `COLPM3` | `PCOLOR3 $02C3` | Player+missile 3 colour |
+| `$D012` | `TRIG2` | `COLPM0` | `PCOLR0 $02C0` | Joystick 2 trigger / player+missile 0 colour |
+| `$D013` | `TRIG3` | `COLPM1` | `PCOLR1 $02C1` | Joystick 3 trigger / player+missile 1 colour |
+| `$D014` | `PAL` | `COLPM2` | `PCOLR2 $02C2` | PAL flag / player+missile 2 colour |
+| `$D015` | — | `COLPM3` | `PCOLR3 $02C3` | Player+missile 3 colour |
 | `$D016` | — | `COLPF0` | `COLOR0 $02C4` | Playfield colour 0 |
 | `$D017` | — | `COLPF1` | `COLOR1 $02C5` | Playfield colour 1 |
 | `$D018` | — | `COLPF2` | `COLOR2 $02C6` | Playfield colour 2 |
@@ -69,7 +69,7 @@ bit is not observed, so the practical palette is **16 hues × 8 luminances =
 
 All nine visible colour registers have OS shadows:
 
-- `PCOLOR0-$02C0` .. `PCOLOR3-$02C3` for `COLPM0-3`
+- `PCOLR0-$02C0` .. `PCOLR3-$02C3` for `COLPM0-3` (OS equate names; some sources spell them `PCOLOR0-3`)
 - `COLOR0-$02C4` .. `COLOR4-$02C8` for `COLPF0-3` and `COLBK`
 
 If the OS is running, write the shadow in ordinary frame code. Write the

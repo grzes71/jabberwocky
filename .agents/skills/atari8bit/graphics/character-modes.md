@@ -176,7 +176,7 @@ See [software-sprites.md](software-sprites.md).
 - Glyph data for modes 4/5 are bit **pairs**; an 8-pixel-wide 1 bpp font
   drawn in mode 4 looks like garbage.
 - ANTIC sees the same memory map as the CPU: a font in RAM under OS ROM
-  (`$C000`+) is only visible while PORTB bit 0 = 0 (ROM disabled). In this
-  project fonts must stay ≤ `$BFFF` (see AGENTS.md).
+  (`$C000`+) is only visible while PORTB bit 0 = 0 (ROM disabled). With the
+  OS ROM on, keep fonts at or below `$BFFF`.
 - Mode 6/7 sets are 512 B; a 1 KB font pointed at them shows only the first
   half (`$E0` = uppercase/digits, `$E2` = graphics/lowercase).

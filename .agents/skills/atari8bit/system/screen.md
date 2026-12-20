@@ -6,9 +6,12 @@ description: >-
 
 # 08 — CRT Editor & Screen I/O
 
-> earlier coverage on CIO key input, text record editing, character output, string printing, and editor control codes (all summaries in inline reference)> **Scope:** ATASCII screen codes, CIO GET/PUT/PRINT, key scancodes, number-base conversion on screen
-> **Key items:** ATASCII $1B/$9B/$7D/$7E/$7F; CIOV $E456; IOCB $0340; KBCODE; hex_lookup table
 > **Scope:** ATASCII screen codes, CIO GET/PUT/PRINT, key scancodes, number-base conversion on screen
+> **Key items:** ATASCII $1B/$9B/$7D/$7E/$7F; CIOV $E456; IOCB $0340; KBCODE; hex_lookup table
+
+> **MADS string quoting:** `'ABC'` emits ATASCII, `"ABC"` emits internal (screen) codes.
+> Use single quotes for text sent through CIO and double quotes for bytes stored
+> directly in screen memory.
 
 ## Quick-lookup
 
@@ -56,7 +59,7 @@ ATASCII has 128 code points ($00–$7F); the values $80–$FF are the same glyph
 | `$FE` | 254 | DELETE CHAR | Deletes char at cursor. Text to the right moves left. |
 | `$FF` | 255 | INSERT CHAR | Inserts space at cursor. Text to the right moves right. |
 
-**ANTIC encoding:** In the text modes (ANTIC modes 2 and 3) the screen byte is an 8-bit index into the character set; in the 4-color text modes (ANTIC modes 4–7) only the low 6 bits index the character set and the top 2 bits select the color. GTIA modes and the bitmap modes (Graphics 8/9/+) are different; see ANTIC display processor.
+**ANTIC encoding:** In ANTIC modes 2-5 the low 7 bits of the screen byte index a 128-glyph set and bit 7 means inverse (modes 2/3, via `CHACTL`) or selects `COLPF3` instead of `COLPF2` for `11` pixel pairs (modes 4/5). In modes 6/7 only the low 6 bits index a 64-glyph set and the top 2 bits select the colour. GTIA modes and the bitmap modes (Graphics 8/9/+) are different; see ANTIC display processor.
 
 ---
 
@@ -101,13 +104,13 @@ CIO channels on XL/XE run through the IOCB table at `$0340` (IOCB0 starts at `$0
         sta    $0344,x
         lda    #>msg
         sta    $0345,x
-        lda    #<msg_end-msg      ; string length including the EOL
-        sta    $0348,x
-        lda    #>msg_end-msg
+        lda    #<(msg_end-msg)    ; string length including the EOL
+        sta    $0348,x            ; (MADS: < and > bind tighter than -)
+        lda    #>(msg_end-msg)
         sta    $0349,x
         jsr    CIOV
         ...
-msg     .byte  "HELLO WORLD!",$9B
+msg     .byte  'HELLO WORLD!',$9B   ; single quotes = ATASCII
 
 msg_end
 ```
@@ -139,6 +142,8 @@ POKEY latches the keyboard-matrix scan code from `KBCODE` ($D209), and the OS ke
         lda CH                  ; $02FC — scan code copied from KBCODE by the IRQ
         cmp #$FF                ; $FF = no key pending
         beq @no_key
+        ldx #$FF
+        stx CH                  ; consume the key, or it is seen again
         and #$3F                ; strip modifiers (bit 6 = SHIFT, bit 7 = CTRL)
         ; now A = base scancode 0-63; translate via the OS key table
 ```
@@ -153,7 +158,7 @@ Convert the low nibble in A to a hex ATASCII digit. For direct screen-RAM writes
 
 ```asm
 hex_lookup
-        .byte  "0123456789ABCDEF"
+        .byte  '0123456789ABCDEF'   ; ATASCII ("..." would give internal codes)
 to_ascii_hex
         and    #$0F             ; isolate nibble
         tax
@@ -163,38 +168,46 @@ to_ascii_hex
 
 ### Decimal to screen (16-bit unsigned, right-aligned)
 
-Result written to a 7-byte RAM buffer (6 digits + EOL ATASCII `$9B`) that is then handed to CIO PUT. Exercise the divide-by-10 routine from the math routines section §10:
+Result written to a 6-byte RAM buffer (5 right-aligned digits + EOL ATASCII `$9B`) that is then handed to CIO PUT. The divide-by-10 step is inlined (16/8 restoring division), so the routine is self-contained (verified in an emulator for values across `0..65535`):
 
 ```asm
-; AX = 16-bit value; digits are produced least-significant first
+; in : num (zero-page word) = 16-bit unsigned value (destroyed)
+; out: buffer = 5 right-aligned ATASCII digits (leading spaces) + EOL ($9B)
+; uses: A, X, Y
 dec_to_screen
-        ldx    #5               ; pre-fill the 6-digit field with spaces
-@next   lda    #$20
-        sta    buffer,x
+        ldx #4                  ; least significant digit position
+?digit  lda #0                  ; A = running remainder
+        ldy #16
+?bit    asl num                 ; num = num / 10, A = num % 10
+        rol num+1
+        rol
+        cmp #10
+        bcc ?skip
+        sbc #10                 ; C = 1 here
+        inc num                 ; set quotient bit (bit 0 is 0 after ASL)
+?skip   dey
+        bne ?bit
+        ora #'0'                ; digit -> ATASCII
+        sta buffer,x
         dex
-        bpl    @next
-        ldy    #0               ; 0 = still suppressing leading zeros
-        ldx    #5               ; index of the least significant digit
-@loop   jsr    div_10_16        ; AX = AX / 10; A = remainder
-        ora    #$30             ; digit → ATASCII '0'-'9'
-        cpy    #0
-        bne    @store           ; already printing significant digits
-        cmp    #$30             ; leading zero → leave the space
-        beq    @skip
-        ldy    #1               ; first significant digit
-@store  sta    buffer,x
-@skip   dex
-        bpl    @loop
-        lda    #$9B             ; EOL
-        sta    buffer+6
+        bmi ?done
+        lda num
+        ora num+1
+        bne ?digit              ; more significant digits left
+        lda #' '
+?pad    sta buffer,x            ; leading spaces
+        dex
+        bpl ?pad
+?done   lda #$9B                ; EOL
+        sta buffer+5
         rts
 
-buffer  .byte  0,0,0,0,0,0,0    ; 6 digits + EOL, printed through CIO PUT
+buffer  .ds 6                   ; 5 digits + EOL, printed through CIO PUT
 ```
 
 ### Routine reference
 
-Dividing a 16-bit value by 10: See math routines §10.2 (16-bit ÷10, 79 or 96 bytes depending on space/speed trade-off).
+Other division routines (8/8 restoring division, constant `/3`, `/5`, `/10`): `algorithms/math/division.md`.
 
 ---
 

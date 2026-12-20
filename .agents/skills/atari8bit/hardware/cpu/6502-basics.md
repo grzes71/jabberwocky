@@ -78,4 +78,4 @@ init            sta active_id
 
 Symptom: every instance is initialised from the *first* record's tables (e.g. every
 level shows level 0's entities), while single-id tests still pass because only one id
-is ever in play - test such routines with two different ids (`py65/SKILL.md`).
+is ever in play - test such routines with two different ids (see the sibling `py65` skill, `../py65/SKILL.md` from the skills root).

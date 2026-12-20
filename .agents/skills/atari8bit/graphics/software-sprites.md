@@ -45,12 +45,12 @@ Use one extra destination byte when the X coordinate is not byte-aligned. For 2-
 
 ```asm
 ; X = source byte, returns shifted high/low contribution from tables
-ShiftRight2H  .res 256
-ShiftRight2L  .res 256
-ShiftRight4H  .res 256
-ShiftRight4L  .res 256
-ShiftRight6H  .res 256
-ShiftRight6L  .res 256
+ShiftRight2H  .ds 256         ; MADS reserves space with .ds (ca65 would use .res)
+ShiftRight2L  .ds 256
+ShiftRight4H  .ds 256
+ShiftRight4L  .ds 256
+ShiftRight6H  .ds 256
+ShiftRight6L  .ds 256
 
 ; For each touched byte:
 ;   dst = (dst & mask_from_shape) | pixels_from_shape
@@ -85,7 +85,7 @@ This is excellent for monochrome or deliberately stylized sprites. It is a poor 
 
 ## §4 Character-Cell Sprites
 
-Character sprites use spare character codes as movable sprite cells. A 12x21 pixel sprite in ANTIC 4/5 can be represented as a 2x4 character block with per-row charset changes.
+Character sprites use spare character codes as movable sprite cells. In ANTIC 4 a cell is 4×8 pixels, so an 8×16 sprite needs 2×2 cells when aligned and 3×3 cells when it may sit at any pixel offset (the extra column/row receives the shifted-out part).
 
 Pattern:
 
@@ -96,6 +96,7 @@ Pattern:
 
 ```asm
 ; 2x2 cell stamp, preserving bit 7 if inverse/video flags live there.
+; in: screen_ptr -> top-left cell, Y = 0
 stamp_2x2
         lda   (screen_ptr),y
         and   #$80
@@ -155,10 +156,9 @@ abs_dx
         lda   sprite_x,y
         sec
         sbc   sprite_x,x
-        bpl   ?positive
-        eor   #$ff
-        clc
-        adc   #1
+        bcs   ?positive        ; no borrow: unsigned difference is already >= 0
+        eor   #$ff             ; (BPL would be wrong for distances > 127)
+        adc   #1               ; C = 0 here
 ?positive
         cmp   #collision_width
         rts
