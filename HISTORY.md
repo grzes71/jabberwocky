@@ -2,6 +2,31 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-21] - Kolizje zgodne z obrazem i koniec niewidzialnych przeszkód
+
+- **Kolizje smoka**:
+  - [engine/flame_collision.asm](engine/flame_collision.asm): `check_dragon_blocking_collision` porównuje piksele smoka (bufor Player 0) z pikselami znaków obiektów blokujących w kolumnach 7–9, dla pozycji przewijania z właśnie wyświetlonej klatki. Wcześniej wystarczała flaga blokowania w pobliżu smoka, więc zabijał też kontakt z dekoracją stojącą obok przeszkody.
+  - [scenes/game.asm](scenes/game.asm): Karencja 5 klatek zastąpiona dystansem przewijania (`DRAGON_GRACE_DISTANCE`): 5 klatek przy prędkości przelotowej, 3 przy prędkości 2, 2 przy maksymalnej. Kontakt z dekoracją już jej nie zużywa.
+  - [main.asm](main.asm): Nowa stała `ACTION_TOP_SCANLINE = 42`. Wiersze kolizji smoka, sekretów i płomienia były liczone od linii 34, czyli o 8 linii za wysoko.
+- **Zniszczone i zebrane obiekty**:
+  - [engine/flame_collision.asm](engine/flame_collision.asm): Spalony obiekt znika także z buforów przygotowanych ekranów, więc jego dalsze kolumny nie wjeżdżają już jako niewidzialna przeszkoda.
+  - Flagi `screen_obj_destroyed` powiększone z 32 do 64 ekranów (512 B, [main.asm](main.asm)). Ekrany VILLAGE_06–VILLAGE_08 współdzieliły flagi z innymi ekranami. Asemblacja zgłasza błąd, gdy ekranów jest za dużo.
+- **Stabilność**:
+  - [scenes/game.asm](scenes/game.asm): `vblank_game` zachowuje `ZP_TMP`, a obsługa płomienia `PTR_BLK`, z których korzysta przerwana pętla główna.
+  - [zeropage.asm](zeropage.asm): Wskaźniki `PTR_GLYPH7`–`PTR_GLYPH9` (`$8A–$8F`), używane tylko w VBI; dopisane też w [scripts/export_portal_data.py](scripts/export_portal_data.py).
+- **Testy automatyczne**:
+  - [tests/flight_sim.py](tests/flight_sim.py), [tests/test_flight_collisions.py](tests/test_flight_collisions.py): Symulacja całych przelotów z modelem pikselowym GTIA; decyzja silnika musi zgadzać się z obrazem.
+  - [tests/test_flame_collision.py](tests/test_flame_collision.py), [tests/test_secret_collision.py](tests/test_secret_collision.py), [tests/test_status_bar.py](tests/test_status_bar.py): Pozycje przeliczone na linię 42, a testy kraks rysują smoka i kafelek, bo sama flaga blokowania już nie wystarcza.
+- **Dokumentacja**:
+  - [README.md](README.md): Zaktualizowano opis detekcji kolizji.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (36 667 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 352/352 zakończone sukcesem.
+  - Symulacja 80 przelotów na każdą prędkość (1 / 1,5 / 2 / 3): fałszywe kraksy 247 / 211 / 135 / 96 → 0; przeoczone wyraźne trafienia 4% / 11% / 24% / 46% → 2% / 4% / 2% / 2%.
+  - Koszt sprawdzenia kolizji w VBI: najwyżej 3295 cykli, średni koszt klatki wzrósł z 3850 do 4322 cykli.
+  - Emulator atari800 (PAL, XL): start gry, lot, kraksa i odrodzenie smoka działają.
+
+
 ## [2026-11-08] - Aktualizacja rozmieszczenia obiektów w świecie gry
 
 - **Świat i poziomy gry**:

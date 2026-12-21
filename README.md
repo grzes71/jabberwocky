@@ -62,7 +62,7 @@ Projekt łączy tradycyjne programowanie w asemblerze 6502 (MADS) z nowoczesnym 
   - Pasek energii smoka ze stałoprzecinkowym przelicznikiem Bresenhama, automatyczną detekcją PAL/NTSC i zabezpieczeniem przed wyczerpaniem tuż po respawnie.
   - Dwufazowa sekwencja śmierci smoka (zanik luminancji + przesunięcie w lewo, eksplozja POKEY).
 - **Interakcja ze światem i detekcja kolizji**:
-  - **Detekcja kolizji i 1-klatkowa łaskawość (grace debounce)**: Szybka detekcja kolizji blokujących smoka z przeszkodami i ścianami terenu z 1-klatkowym filtrem łagodzącym (debounce), eliminującym fałszywe kraksy przy ocieraniu się o przeszkody podczas szybkiego lotu.
+  - **Detekcja kolizji co do piksela**: Smok ginie tylko wtedy, gdy jego widoczne piksele leżą na widocznych pikselach obiektu blokującego. Krótkie otarcie jest wybaczane na dystansie ok. 5 pikseli przewijania (5 klatek przy prędkości przelotowej, 2 przy maksymalnej), a kontakt z dekoracją nigdy nie prowadzi do kraksy.
   - Rozszerzona detekcja znajdziek i sekretów (w tym kolumna 7) zapewniająca bezbłędne zbieranie przy dynamicznym przewijaniu ekranu ze śledzeniem zebranych obiektów w maskach bitowych (`screen_obj_destroyed`).
   - Niszczenie kruchych przeszkód zianiem ognia (`check_flame_object_collision`) z aktualizacją kafli w VRAM i punktacją.
 - **Pełna ścieżka dźwiękowa CMC i efekty POKEY**:
@@ -98,7 +98,7 @@ Główna pętla gry działa w sposób deterministyczny w oparciu o synchronizacj
 1. **Audio Update** (`Audio_Update`): Aktualizacja stanu odtwarzacza muzyki CMC oraz procedur efektów dźwiękowych POKEY.
 2. **Input Poll** (`update_input`): Odczyt joysticka/przycisku Fire z detekcją zbocza opadającego.
 3. **State Dispatcher** (`dispatch_state`): Obsługa przejść stanów (`*_init`) oraz klatki logiki (`*_run`: fizyka smoka, zianie ogniem, odroczone wypiekanie kafelków `execute_pending_bake`).
-4. **Detekcja kolizji i zbieranie**: Obsługa kolizji z terenem z filtrem debounce, niszczenia obiektów ogniem (`check_flame_object_collision`) i zbierania sekretów (`check_dragon_secret_collision`).
+4. **Detekcja kolizji i zbieranie**: Obsługa kolizji z terenem co do piksela, niszczenia obiektów ogniem (`check_flame_object_collision`) i zbierania sekretów (`check_dragon_secret_collision`).
 5. **VBLANK NMI** (`vblank_game`): Atomowa aktualizacja wskaźników per-row LMS bufora kołowego z lustrzanym powieleniem (`update_ring_dlist_lms`), synchronizacja sprzętowego rejestru `HSCROL` oraz obsługa paska energii.
 
 ---
@@ -361,7 +361,7 @@ Projekt posiada rozbudowany zestaw testów automatycznych (aktualną liczbę zwr
   - Odroczone wypiekanie ekranu (`deferred screen baking`) zapobiegające spadkom klatek podczas przewijania.
   - Przesuwanie bufora VRAM i wstrzykiwanie kolumn ze strumienia świata.
   - Wyliczanie czasu energii smoka, ubytek energii, zapobieganie natychmiastowej śmierci po respawnie oraz restart poziomu.
-  - Detekcję kolizji smoka z przeszkodami oraz filtrowanie debounce zapobiegające przypadkowym zderzeniom.
+  - Detekcję kolizji smoka z przeszkodami oraz całe przeloty porównywane z modelem pikselowym GTIA (`tests/flight_sim.py`).
   - Niszczenie przeszkód przez ogień smoka (`check_flame_object_collision`) i dynamiczną aktualizację kafli VRAM.
   - Zbieranie sekretów i obiektów interaktywnych (`check_dragon_secret_collision`) ze śledzeniem zebranych obiektów w masce bitowej (`screen_obj_destroyed`) dla każdego ekranu.
   - Animację zestawów znaków w locie rastra (`charset_anim.asm`).

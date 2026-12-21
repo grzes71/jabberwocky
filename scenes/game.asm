@@ -25,7 +25,8 @@ DEATH_STATE_EXPLODING   = 2             ; Explosion sound & effect
 DEATH_STATE_CRASH       = 3             ; Wall collision crash sound & effect
 EXPLOSION_DURATION      = 24            ; Duration of explosion in frames (~0.5s @ 50Hz)
 CRASH_DURATION          = 24            ; Duration of crash sound & sequence (~0.5s @ 50Hz)
-DRAGON_COLLISION_DEBOUNCE_FRAMES = 5    ; Number of consecutive frames of collision before triggering crash
+DRAGON_GRACE_DISTANCE   = 5             ; Contact with an obstacle forgiven for this scroll distance
+                                        ; (color clocks): 5 frames at cruising speed, 2 at maximum
 
 ; --- Dragon Vertical Physics & Inertia (8.8 Fixed-Point) ---
 DRAGON_MAX_VEL          = $0180         ; Max vertical velocity (1.5 px/frame)
@@ -1282,10 +1283,20 @@ dli_game_bottom
 ; Resets initial DLI vector for the upcoming frame & updates time bar
 ; ==============================================================================
 vblank_game
+    ; The VBI can interrupt the main loop (e.g. during screen baking): keep its scratch byte
+    lda ZP_TMP
+    pha
+
     lda #<dli_game_top
     sta VDSLST
     lda #>dli_game_top
     sta VDSLST+1
+
+    ; Remember the position of the frame just shown: dragon_p0pf belongs to it
+    lda hscrol_fine
+    sta dc_shown_hscrol
+    lda ring_lms_pending
+    sta dc_shown_coarse
 
     ; Synchronize action playfield HSCROL and update mirror ring LMS in VBLANK
     lda hscrol_next
@@ -1352,6 +1363,8 @@ vblank_game
     jsr animate_charset
     jsr update_animated_charset
 
+    pla
+    sta ZP_TMP
     jmp XITVBV
 
 ; ==============================================================================
@@ -1513,28 +1526,37 @@ update_energy_bar
     jsr check_dragon_secret_collision
     bcc @not_secret_pickup
 
-    ; Secret object collected! Reset collision debounce counter and bypass crash test
+    ; Secret object collected! Reset the contact distance and bypass the crash test
     lda #0
     sta dragon_hit_pending
     jmp @check_pf3
 
 @not_secret_pickup
-    ; Only check blocking collision if collision persists for at least 5 consecutive frames
-    lda dragon_hit_pending
-    cmp #DRAGON_COLLISION_DEBOUNCE_FRAMES
-    bcs @already_at_max
-    inc dragon_hit_pending
-@already_at_max
-    lda dragon_hit_pending
-    cmp #DRAGON_COLLISION_DEBOUNCE_FRAMES
+    ; Only visible pixels of BLOCKING objects count; decoration never arms the crash
+    jsr check_dragon_blocking_collision
+    bcs @blocking_contact
+    lda #0
+    sta dragon_hit_pending
+    jmp @check_pf3
+
+@blocking_contact
+    ; Forgive a short glance: accumulate scroll distance (speed rounded to whole color
+    ; clocks, at least 1 per frame), so fast flight cannot pass through a thin obstacle
+    ; before the grace period ends
+    lda SCROLL_SPEED
+    asl                         ; Carry = fraction >= 0.5
+    lda SCROLL_SPEED+1
+    adc #0
+    bne @distance_ok
+    lda #1
+@distance_ok
+    clc
+    adc dragon_hit_pending
+    sta dragon_hit_pending
+    cmp #DRAGON_GRACE_DISTANCE
     bcc @check_pf3
 
-@check_blocking_obstacle
-    ; Only crash if collision was with an active BLOCKING object (blocking == true)
-    jsr check_dragon_blocking_collision
-    bcc @check_pf3              ; Non-blocking object (or clear air) -> do not crash!
-
-    ; Wall/obstacle collision confirmed on 5th consecutive frame: crash sound and death!
+    ; Wall/obstacle contact outlasted the grace distance: crash sound and death!
     lda #0
     sta dragon_hit_pending
     sta dragon_recharging
@@ -2089,23 +2111,8 @@ calc_energy_frames
 @obj_loop
     ; Check if this object is destroyed (screen_obj_destroyed bitmask)
     ldx bs_screen_id
-    lda screen_destroyed_offsets,x
-    sta ZP_TMP
-
     lda bs_obj_idx
-    lsr
-    lsr
-    lsr
-    clc
-    adc ZP_TMP
-    tax                         ; X = byte offset in screen_obj_destroyed
-
-    lda bs_obj_idx
-    and #$07
-    tay                         ; Y = bit index (0..7)
-
-    lda screen_obj_destroyed,x
-    and fc_bit_mask_tbl,y
+    jsr is_obj_destroyed
     beq @obj_alive
 @skip_obj
     jmp @next_obj               ; Destroyed or invalid -> skip baking!
@@ -3131,7 +3138,7 @@ dragon_vel_hi       dta 0
 ; --- Dragon Death State Variables ---
 dragon_dying        dta 0           ; 0 = active/controllable, 1 = dying sequence
 dragon_recharging   dta 0           ; 0 = normal, 1 = recharging via PF3 collision
-dragon_hit_pending  dta 0           ; Counter of consecutive frames with PF0-PF2 collision (0..5)
+dragon_hit_pending  dta 0           ; Scroll distance (color clocks) of the current obstacle contact
 dragon_p0pf         dta 0           ; Latched P0PF collision register from action area
 death_timer         dta 0           ; Countdown timer for 2s death sequence (100..0)
 death_move_timer    dta 0           ; Sub-frame timer for horizontal shift (6..1)

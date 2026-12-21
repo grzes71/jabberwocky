@@ -6,6 +6,8 @@ from typing import Dict
 import pytest
 from py65.devices.mpu6502 import MPU
 
+from flight_sim import draw_solid_dragon, put_solid_tile
+
 
 def parse_labels(lab_path: Path) -> Dict[str, int]:
     """Parse MADS label (.lab) file into a mapping of symbol name -> address."""
@@ -207,8 +209,8 @@ def test_secret_collection_flow(labels: Dict[str, int], clean_mpu: MPU, project_
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
 
-    # Dragon at row y: scanline 34 + y * 16
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    # Dragon at row y: scanline 42 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x04
 
     # Initial score
@@ -274,7 +276,7 @@ def test_secret_run_persistence_and_game_init_restoration(labels: Dict[str, int]
     mpu.memory[labels["LEVEL_SCREEN_POS"]] = 1
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x04
 
     run_subroutine(mpu, labels["CHECK_DRAGON_SECRET_COLLISION"])
@@ -445,7 +447,7 @@ def test_interactive_collection_flow(labels: Dict[str, int], clean_mpu: MPU, pro
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
 
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x02
 
     # Set initial score to 0000, initial lives to 3
@@ -509,7 +511,7 @@ def test_secret_and_interactive_collection_flow(labels: Dict[str, int], clean_mp
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
 
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x06
 
     # Set initial score to 0000, initial shots to 1
@@ -556,8 +558,8 @@ def test_secret_and_interactive_collection_flow(labels: Dict[str, int], clean_mp
 
 def test_dragon_frame_dependent_collision_bounds(labels: Dict[str, int], clean_mpu: MPU):
     """Verify that collision routines use per-frame vertical pixel bounds (min_y, max_y):
-    - In frame 3 (folded wings, lines 8..18), dragon at y=74 does not reach row 4, avoiding obstacle.
-    - In frame 7 (wings fully spread, lines 0..25), dragon at y=74 reaches row 4, triggering crash.
+    - In frame 3 (folded wings, lines 8..18), dragon at y=82 does not reach row 4, avoiding obstacle.
+    - In frame 7 (wings fully spread, lines 0..25), dragon at y=82 reaches row 4, triggering crash.
     """
     mpu = clean_mpu
 
@@ -566,18 +568,21 @@ def test_dragon_frame_dependent_collision_bounds(labels: Dict[str, int], clean_m
         mpu.memory[labels["BLOCKING_COL8"] + r] = 0x00
         mpu.memory[labels["BLOCKING_COL9"] + r] = 0x00
     mpu.memory[labels["BLOCKING_COL8"] + 4] = 0x01
+    put_solid_tile(mpu.memory, labels, 8, 4)
 
-    mpu.memory[labels["DRAGON_Y"]] = 74
+    mpu.memory[labels["DRAGON_Y"]] = 82
 
     # Frame 3: folded wings (lines 8..18)
-    # y=74: rel_end = 74 + 18 - 34 = 58 -> row 3. Row 4 is NOT included!
+    # y=82: rel_end = 82 + 18 - 42 = 58 -> row 3. Row 4 is NOT included!
     mpu.memory[labels["ANIM_PHASE"] + 1] = 3
+    draw_solid_dragon(mpu.memory, labels)
     run_subroutine(mpu, labels["CHECK_DRAGON_BLOCKING_COLLISION"])
     assert (mpu.p & 0x01) == 0, "Frame 3 with folded wings should pass over row 4 obstacle without collision"
 
     # Frame 7: fully spread wings (lines 0..25)
-    # y=74: rel_end = 74 + 25 - 34 = 65 -> row 4. Row 4 IS included!
+    # y=82: rel_end = 82 + 25 - 42 = 65 -> row 4. Row 4 IS included!
     mpu.memory[labels["ANIM_PHASE"] + 1] = 7
+    draw_solid_dragon(mpu.memory, labels)
     run_subroutine(mpu, labels["CHECK_DRAGON_BLOCKING_COLLISION"])
     assert (mpu.p & 0x01) == 1, "Frame 7 with spread wings should collide with row 4 obstacle"
 
@@ -623,8 +628,8 @@ def test_secret_empty_glyph_ignored_by_collision(labels: Dict[str, int], clean_m
     run_subroutine(mpu, labels["INIT_FLAME_COLLISION"])
 
     # CASE 1: Dragon at row 2 (which is row 0 of BARREL_2_2, tiles are 0, 0).
-    # scanline = 34 + 2 * 16 = 66
-    mpu.memory[labels["DRAGON_Y"]] = 66
+    # scanline = 42 + 2 * 16 = 74
+    mpu.memory[labels["DRAGON_Y"]] = 74
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0  # Frame 0: lines 2..22 (stays within row 2)
 
     # Put secret collision flag in blocking_col8 for row 2
@@ -641,8 +646,8 @@ def test_secret_empty_glyph_ignored_by_collision(labels: Dict[str, int], clean_m
     assert (mpu.memory[destroyed_mask] & 0x01) == 0, "Empty glyph (tile 0) must NOT trigger object collection!"
 
     # CASE 2: Dragon at row 3 (which is row 1 of BARREL_2_2, tiles are 100, 228 != 0).
-    # scanline = 34 + 3 * 16 = 82
-    mpu.memory[labels["DRAGON_Y"]] = 82
+    # scanline = 42 + 3 * 16 = 90
+    mpu.memory[labels["DRAGON_Y"]] = 90
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0
 
     # Put secret collision flag in blocking_col8 for row 3
@@ -657,18 +662,19 @@ def test_secret_empty_glyph_ignored_by_collision(labels: Dict[str, int], clean_m
     assert (mpu.memory[destroyed_mask] & 0x01) == 1, "Solid glyph (tile != 0) MUST trigger object collection!"
 
 
-def test_init_flame_collision_clears_all_256_bytes(labels: Dict[str, int], clean_mpu: MPU):
-    """Verify that init_flame_collision clears all 256 bytes of screen_obj_destroyed."""
+def test_init_flame_collision_clears_all_flags(labels: Dict[str, int], clean_mpu: MPU):
+    """Verify that init_flame_collision clears every byte of screen_obj_destroyed."""
     mpu = clean_mpu
     destroyed_base = labels["SCREEN_OBJ_DESTROYED"]
+    size = labels["SCREEN_DESTROYED_SIZE"]
 
-    # Fill all 256 bytes with dirty 0xFF
-    for i in range(256):
+    # Fill all bytes with dirty 0xFF
+    for i in range(size):
         mpu.memory[destroyed_base + i] = 0xFF
 
     run_subroutine(mpu, labels["INIT_FLAME_COLLISION"])
 
-    for i in range(256):
+    for i in range(size):
         assert mpu.memory[destroyed_base + i] == 0x00, f"Byte {i} of screen_obj_destroyed must be 0x00 after init!"
 
 
@@ -724,7 +730,7 @@ def test_level1_screen_secret_persistence_and_game_init_restoration(labels: Dict
     mpu.memory[labels["LEVEL_SCREEN_POS"]] = 1  # Screen 9 is Left Screen
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x04
 
@@ -777,6 +783,8 @@ def test_fire_breathing_invincibility_against_blocking_objects(labels: Dict[str,
         mpu.memory[labels["BLOCKING_COL8"] + r] = 0x00
         mpu.memory[labels["BLOCKING_COL9"] + r] = 0x00
     mpu.memory[labels["BLOCKING_COL8"] + 3] = 0x01
+    put_solid_tile(mpu.memory, labels, 8, 3)
+    draw_solid_dragon(mpu.memory, labels)
 
     # CASE 1: fire_state == 0 (not breathing fire) -> normal blocking collision!
     mpu.memory[labels["FIRE_STATE"]] = 0
@@ -812,7 +820,7 @@ def test_fire_breathing_still_collects_secrets(labels: Dict[str, int], clean_mpu
     mpu.memory[labels["LEVEL_SCREEN_POS"]] = 1  # screen 0 is left screen
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0
 
     # Put secret flag in blocking_col8
@@ -883,7 +891,7 @@ def test_fast_scroll_secret_pickup_no_crash(labels: Dict[str, int], clean_mpu: M
     mpu.memory[labels["LEVEL_SCREEN_POS"]] = 1
     mpu.memory[labels["INCOMING_COL_IDX"]] = x
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0
     mpu.memory[labels["FIRE_STATE"]] = 0
     mpu.memory[labels["DRAGON_DYING"]] = 0
@@ -903,7 +911,7 @@ def test_fast_scroll_secret_pickup_no_crash(labels: Dict[str, int], clean_mpu: M
     mpu.memory[labels["BLOCKING_COL8"] + y] = 0x04
 
     # GTIA P0PF register signals collision between Player 0 and Playfield 0 (secret tile)
-    mpu.memory[labels["P0PF"]] = 0x01
+    mpu.memory[labels["DRAGON_P0PF"]] = 0x01
 
     # Run check_dragon_collisions
     run_subroutine(mpu, labels["CHECK_DRAGON_COLLISIONS"])
@@ -926,7 +934,7 @@ def test_secret_pickup_in_col7(labels: Dict[str, int], clean_mpu: MPU, project_r
     # cur_vram_x = x + (7 - x) = 7.
     mpu.memory[labels["INCOMING_COL_IDX"]] = x + 1
     mpu.memory[labels["LEVEL_TAIL_COLS"]] = 0
-    mpu.memory[labels["DRAGON_Y"]] = 34 + y * 16
+    mpu.memory[labels["DRAGON_Y"]] = 42 + y * 16
     mpu.memory[labels["ANIM_PHASE"] + 1] = 0
     mpu.memory[labels["FIRE_STATE"]] = 0
 

@@ -9,3 +9,7 @@ ZP_TMP      = $84       ; 8-bit temporary scratchpad
 PTR_BLK     = $86       ; 16-bit pointer: blocking grid address (BLOCKING_VRAM)
 PTR_COLL    = $88       ; 16-bit pointer: object collision tiles lookup
 
+; Dragon pixel collision (VBI only; the main loop must not use these)
+PTR_GLYPH7  = $8A       ; 16-bit pointer: glyph shown in VRAM column 7
+PTR_GLYPH8  = $8C       ; 16-bit pointer: glyph shown in VRAM column 8
+PTR_GLYPH9  = $8E       ; 16-bit pointer: glyph shown in VRAM column 9

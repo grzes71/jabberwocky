@@ -6,6 +6,8 @@ from typing import Dict, List
 import pytest
 from py65.devices.mpu6502 import MPU
 
+from flight_sim import draw_solid_dragon
+
 
 def parse_labels(lab_path: Path) -> Dict[str, int]:
     """Parse MADS label (.lab) file into a mapping of symbol name -> address."""
@@ -654,6 +656,7 @@ def test_check_dragon_crash_collisions_emulation(project_root: Path, labels: Dic
     while mpu.pc != 0x0100:
         mpu.step()
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
 
     # Test collision with each playfield color (PF0 = 0x01, PF1 = 0x02, PF2 = 0x04)
     for mask in (0x01, 0x02, 0x04, 0x09):  # 0x09 is PF0 + PF3 (crash takes priority)
@@ -684,7 +687,7 @@ def test_check_dragon_crash_collisions_emulation(project_root: Path, labels: Dic
 
 
 def test_check_dragon_collision_debouncing(project_root: Path, labels: Dict[str, int]):
-    """Verify 5-frame debouncing logic: momentary glance (<5 frames) is forgiven, 5-frame hit crashes."""
+    """At cruising speed or below, a momentary glance (<5 frames) is forgiven, 5-frame hit crashes."""
     xex_path = project_root / "jabberwocky.xex"
     mpu = MPU()
     load_xex(xex_path, mpu.memory)
@@ -712,6 +715,7 @@ def test_check_dragon_collision_debouncing(project_root: Path, labels: Dict[str,
     while mpu.pc != 0x0100:
         mpu.step()
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
 
     # Scenario 1: 4-frame glance (Frames 1..4 hit, Frame 5 clear) -> NO crash, pending cleared
     mpu.memory[dragon_dying] = 0
