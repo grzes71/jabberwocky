@@ -15,13 +15,14 @@ FLAME_COL_MIN           = 10            ; Mode 5 char column at dragon_x (64) + 
 flame_col_max_tbl
     dta 11, 12, 13, 15, 16, 17, 18, 18
 
-; Screen destroyed bitmask byte offsets (32 screens * 8 bytes = 256 bytes)
-; 8 bytes per screen allows tracking up to 64 objects per screen without cross-screen pollution.
+; Destroyed-object flags (screen_obj_destroyed, allocated in main.asm next to the staging
+; buffers): 8 bytes (64 objects) per screen, for up to 64 screens
+MAX_WORLD_SCREENS       = 64
+SCREEN_DESTROYED_SIZE   = MAX_WORLD_SCREENS * 8
+
+; Byte offset of a screen's flags within its 256-byte page (page 0: screens 0..31, page 1: 32..63)
 screen_destroyed_offsets
-    dta 0,   8,  16,  24,  32,  40,  48,  56
-    dta 64,  72,  80,  88,  96, 104, 112, 120
-    dta 128, 136, 144, 152, 160, 168, 176, 184
-    dta 192, 200, 208, 216, 224, 232, 240, 248
+    :MAX_WORLD_SCREENS dta <(# * 8)
 
 ; Single-bit bitmask lookup table (0..7)
 fc_bit_mask_tbl
@@ -67,9 +68,10 @@ screen40_row_offsets_hi
 ; DATA STORAGE (High RAM)
 ; ==============================================================================
 flame_m_pf              dta 0           ; Latched M0PF..M3PF from DLI 3 (action area)
-screen_obj_destroyed    :256 dta 0      ; 256 bytes: 32 screens * 8 bytes bitmask (up to 64 objs/screen)
 
-; 22-byte spatial grid for dragon collision (dragon is fixed at cols 8..9 in VRAM)
+; Spatial grid for dragon collision: 11 rows of flags per VRAM column. Must stay contiguous.
+; Column 6 is the column that has just scrolled off column 7 (see dc_shown_coarse).
+blocking_col6           :11 dta 0       ; Mode 5 blocking flags for VRAM col 6 (11 rows)
 blocking_col7           :11 dta 0       ; Mode 5 blocking flags for VRAM col 7 (11 rows)
 blocking_col8           :11 dta 0       ; Mode 5 blocking flags for VRAM col 8 (11 rows)
 blocking_col9           :11 dta 0       ; Mode 5 blocking flags for VRAM col 9 (11 rows)
@@ -86,8 +88,15 @@ fc_flame_col_max        dta 0
 fc_flame_col_max_p1     dta 0
 
 dc_dragon_row_min       dta 0
-dc_dragon_row_max       dta 0
 dc_dragon_row_max_p1    dta 0
+dc_shown_hscrol         dta 0           ; HSCROL of the frame that latched dragon_p0pf
+dc_shown_coarse         dta 0           ; 1 = that frame was still one column behind the VRAM ring
+dc_shown_ring           dta 0           ; Ring column offset of that frame
+dc_row                  dta 0           ; Row being pixel-tested
+dc_cell                 dta 0           ; Index of that row in blocking_col6 (or col 7 if not behind)
+dc_scanline             dta 0           ; Player 0 buffer index of the current glyph line
+dc_mask_hi              dta 0           ; Sprite pixels over columns 7 (bits 7..4) and 8 (3..0)
+dc_mask_lo              dta 0           ; Sprite pixels over column 9 (bits 7..4)
 
 fc_screen_id            dta 0
 fc_vram_col0            dta 0
@@ -164,8 +173,68 @@ fc_energy_cnt           dta 0
     ldx #0
 @clr_loop
     sta screen_obj_destroyed,x
+    sta screen_obj_destroyed + 256,x
     inx
     bne @clr_loop
+    rts
+.endp
+
+; ==============================================================================
+; locate_obj_destroyed_bit
+; Input:  X = screen index (0..63), A = object index (0..63)
+; Output: X = byte offset within page, Y = bit index (0..7),
+;         Carry = page of screen_obj_destroyed (0 or 1)
+; Uses registers only: called from both the main loop (bake_screen) and the VBI.
+; ==============================================================================
+.proc locate_obj_destroyed_bit
+    pha
+    lsr
+    lsr
+    lsr
+    clc
+    adc screen_destroyed_offsets,x
+    cpx #32                     ; Carry SET for screens 32..63
+    tax
+    pla
+    and #$07
+    tay
+    rts
+.endp
+
+; ==============================================================================
+; is_obj_destroyed
+; Input:  X = screen index, A = object index
+; Output: Z clear (BNE) = object destroyed / collected, Z set (BEQ) = object alive
+; Clobbers: A, X, Y
+; ==============================================================================
+.proc is_obj_destroyed
+    jsr locate_obj_destroyed_bit
+    lda fc_bit_mask_tbl,y
+    bcs @page1
+    and screen_obj_destroyed,x
+    rts
+@page1
+    and screen_obj_destroyed + 256,x
+    rts
+.endp
+
+; ==============================================================================
+; mark_obj_destroyed
+; Sets the destroyed flag of object fc_obj_idx on screen fc_screen_id.
+; Clobbers: A, X, Y
+; ==============================================================================
+.proc mark_obj_destroyed
+    ldx fc_screen_id
+    lda fc_obj_idx
+    jsr locate_obj_destroyed_bit
+    lda fc_bit_mask_tbl,y
+    bcs @page1
+    ora screen_obj_destroyed,x
+    sta screen_obj_destroyed,x
+    rts
+@page1
+    ora screen_obj_destroyed + 256,x
+    sta screen_obj_destroyed + 256,x
     rts
 .endp
 
@@ -202,6 +271,10 @@ fc_energy_cnt           dta 0
     pha
     lda PTR_DST+1
     pha
+    lda PTR_BLK
+    pha
+    lda PTR_BLK+1
+    pha
     lda PTR_COLL
     pha
     lda PTR_COLL+1
@@ -223,14 +296,13 @@ fc_energy_cnt           dta 0
     sta fc_flame_col_max_p1
 
     ; Flame rows:
-    ; Action playfield starts at scanline 34.
     ; Flame covers scanlines dragon_y + 10 .. dragon_y + 16 (7 scanlines).
-    ; rel_start = dragon_y + 10 - 34 = dragon_y - 24
-    ; rel_end   = dragon_y + 16 - 34 = dragon_y - 18
+    ; rel_start = dragon_y + 10 - ACTION_TOP_SCANLINE
+    ; rel_end   = dragon_y + 16 - ACTION_TOP_SCANLINE
     ; row = rel / 16 (4 right shifts)
     lda dragon_y
     sec
-    sbc #24
+    sbc #ACTION_TOP_SCANLINE - 10
     bcs @rel_start_pos
     lda #0
 @rel_start_pos
@@ -242,7 +314,7 @@ fc_energy_cnt           dta 0
 
     lda dragon_y
     sec
-    sbc #18
+    sbc #ACTION_TOP_SCANLINE - 16
     bcs @rel_end_pos
     lda #0
 @rel_end_pos
@@ -348,6 +420,10 @@ fc_energy_cnt           dta 0
     pla
     sta PTR_COLL
     pla
+    sta PTR_BLK+1
+    pla
+    sta PTR_BLK
+    pla
     sta PTR_DST+1
     pla
     sta PTR_DST
@@ -392,23 +468,8 @@ fc_energy_cnt           dta 0
 @obj_loop
     ; --- Check if already destroyed ---
     ldx fc_screen_id
-    lda screen_destroyed_offsets,x
-    sta ZP_TMP
-
     lda fc_obj_idx
-    lsr
-    lsr
-    lsr
-    clc
-    adc ZP_TMP
-    tax                         ; X = byte offset in screen_obj_destroyed
-
-    lda fc_obj_idx
-    and #$07
-    tay                         ; Y = bit index (0..7)
-
-    lda screen_obj_destroyed,x
-    and fc_bit_mask_tbl,y
+    jsr is_obj_destroyed
     beq @not_destroyed
     jmp @next_obj               ; Already destroyed -> skip!
 
@@ -606,25 +667,14 @@ fc_energy_cnt           dta 0
     ; TIER 4: Destroy Object Instance
     ; --------------------------------------------------------------------------
     ; 1. Mark as destroyed in bitmask
-    ldx fc_screen_id
-    lda screen_destroyed_offsets,x
-    sta ZP_TMP
-    lda fc_obj_idx
-    lsr
-    lsr
-    lsr
-    clc
-    adc ZP_TMP
-    tax
-    lda fc_obj_idx
-    and #$07
-    tay
-    lda screen_obj_destroyed,x
-    ora fc_bit_mask_tbl,y
-    sta screen_obj_destroyed,x
+    jsr mark_obj_destroyed
 
-    ; 2. Erase from GAME_ACTION_VRAM
+    ; 2. Erase from GAME_ACTION_VRAM and the active collision columns
     jsr erase_cur_object
+
+    ; 3. Erase from the staging buffers: columns that have not reached the dragon yet
+    ;    are streamed from there and would become invisible obstacles
+    jsr erase_object_from_source_buffers
 
 @next_obj
     inc fc_obj_idx
@@ -805,9 +855,11 @@ fc_energy_cnt           dta 0
 ; Shifts col 9 into col 8, and streams 11 rows of column dragon_stream_col into col 9.
 ; Total execution time: ~200 cycles (< 2 scanlines!).
 .proc shift_blocking_cols
-    ; 1. Shift col 8 into col 7, and col 9 into col 8 (11 rows)
+    ; 1. Shift cols 7, 8 and 9 into cols 6, 7 and 8 (11 rows)
     ldx #10
 @shift_loop
+    lda blocking_col7,x
+    sta blocking_col6,x
     lda blocking_col8,x
     sta blocking_col7,x
     lda blocking_col9,x
@@ -937,28 +989,13 @@ init_blocking_vram          = init_blocking_cols
 shift_blocking_vram_left    = shift_blocking_cols
 
 ; ==============================================================================
-; check_dragon_blocking_collision
-; Ultra-fast O(1) direct check of blocking_col8 and blocking_col9 (~35 cycles).
-; Dragon spans scanlines dragon_y .. dragon_y + 25 at VRAM columns 8..9.
-; Returns:
-;   Carry SET (SEC) = Collision with blocking tile detected -> CRASH!
-;   Carry CLEAR (CLC) = No blocking collision (decor or clear air) -> PASS!
+; calc_dragon_rows
+; Playfield rows covered by the current animation frame of the dragon.
+; Dragon spans scanlines (dragon_y + min_y) .. (dragon_y + max_y).
+; Output: dc_dragon_row_min, dc_dragon_row_max_p1
 ; Clobbers: A, X
 ; ==============================================================================
-.proc check_dragon_blocking_collision
-    ; If dragon is breathing fire (fire_state != 0), dragon is invincible to blocking obstacles
-    lda fire_state
-    beq @not_fire_invincible
-    clc
-    rts
-
-@not_fire_invincible
-    ; Dynamic vertical bounding box based on current animation frame (0..7)
-    ; Dragon spans scanlines (dragon_y + min_y) .. (dragon_y + max_y)
-    ; Action playfield starts at scanline 34
-    ; rel_start = dragon_y + dragon_frame_min_y[x] - 34
-    ; rel_end   = dragon_y + dragon_frame_max_y[x] - 34
-    ; row = rel / 16 (4 right shifts)
+.proc calc_dragon_rows
     lda ANIM_PHASE+1
     and #$07
     tax
@@ -967,7 +1004,7 @@ shift_blocking_vram_left    = shift_blocking_cols
     clc
     adc dragon_frame_min_y,x
     sec
-    sbc #34
+    sbc #ACTION_TOP_SCANLINE
     bcs @rel_start_pos
     lda #0
 @rel_start_pos
@@ -981,7 +1018,7 @@ shift_blocking_vram_left    = shift_blocking_cols
     clc
     adc dragon_frame_max_y,x
     sec
-    sbc #34
+    sbc #ACTION_TOP_SCANLINE
     bcs @rel_end_pos
     lda #0
 @rel_end_pos
@@ -996,24 +1033,209 @@ shift_blocking_vram_left    = shift_blocking_cols
     clc
     adc #1
     sta dc_dragon_row_max_p1
+    rts
+.endp
 
-    ldx dc_dragon_row_min
-@chk_row
-    lda blocking_col8,x
-    ora blocking_col9,x
-    and #$01                    ; ONLY bit 0 is blocking wall/obstacle
-    bne @collision_hit
-    inx
-    cpx dc_dragon_row_max_p1
-    bcc @chk_row
-
+; ==============================================================================
+; check_dragon_blocking_collision
+; Pixel-exact test of the dragon (Player 0 buffer) against blocking tiles.
+; Player 0 (color clocks 64..71) lies over VRAM columns 7..9: column c covers color
+; clocks 32 + 4*c + HSCROL .. +3, so column 7 is reached only when HSCROL > 0.
+; For every row under the dragon holding a blocking cell, both scanlines of each glyph
+; line are merged, split into one 4-pixel mask per column and ANDed with the glyphs.
+; The VBI has already committed the next scroll position, while Player 0 and dragon_p0pf
+; still belong to the frame just shown, so the test uses the dc_shown_* position.
+; Returns:
+;   Carry SET (SEC)   = visible pixel of a blocking tile under the dragon
+;   Carry CLEAR (CLC) = decoration, empty glyph pixels or clear air
+; Cycle budget (VBI): ~150 with no blocking cell nearby, below 3500 worst case.
+; Clobbers: A, X, Y, PTR_GLYPH7..9 (VBI-only pointers)
+; ==============================================================================
+.proc check_dragon_blocking_collision
+    ; If dragon is breathing fire (fire_state != 0), dragon is invincible to blocking obstacles
+    lda fire_state
+    beq @not_fire_invincible
     clc
     rts
 
-@collision_hit
+@not_fire_invincible
+    jsr calc_dragon_rows
+    lda ring_col_offset
+    sec
+    sbc dc_shown_coarse         ; May wrap to $FF: the 8-bit sum with column 7..9 is still right
+    sta dc_shown_ring
+
+    lda dc_dragon_row_min
+    sta dc_row
+    ldx dc_shown_coarse
+    bne @cell_ok                ; One column behind: columns 6..8 of the grid were on screen
+    clc
+    adc #11
+@cell_ok
+    sta dc_cell
+
+@row_loop
+    ldx dc_cell
+    lda blocking_col6,x
+    ora blocking_col6 + 11,x
+    ora blocking_col6 + 22,x
+    and #$01                    ; ONLY bit 0 is blocking wall/obstacle
+    beq @next_row
+    jsr check_row_pixels
+    bcs @done
+@next_row
+    inc dc_cell
+    inc dc_row
+    lda dc_row
+    cmp dc_dragon_row_max_p1
+    bcc @row_loop
+    clc
+@done
+    rts
+.endp
+
+; ------------------------------------------------------------------------------
+; check_row_pixels — Pixel test of one playfield row (dc_row) for the routine above.
+; Returns Carry SET when a blocking glyph pixel lies under a dragon pixel.
+; ------------------------------------------------------------------------------
+.proc check_row_pixels
+    ; Glyph pointers of the three columns; non-blocking cells use an empty glyph
+    lda blocking_col6,x
+    ldy #7
+    jsr fetch_glyph_ptr
+    sta PTR_GLYPH7
+    sty PTR_GLYPH7+1
+    ldx dc_cell
+    lda blocking_col6 + 11,x
+    ldy #8
+    jsr fetch_glyph_ptr
+    sta PTR_GLYPH8
+    sty PTR_GLYPH8+1
+    ldx dc_cell
+    lda blocking_col6 + 22,x
+    ldy #9
+    jsr fetch_glyph_ptr
+    sta PTR_GLYPH9
+    sty PTR_GLYPH9+1
+
+    ; Player 0 buffer index of the row's first scanline
+    lda dc_row
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #ACTION_TOP_SCANLINE
+    sta dc_scanline
+
+    ldy #0                      ; Glyph line 0..7 (two scanlines each)
+@line_loop
+    ldx dc_scanline
+    lda P0_ADDR,x
+    ora P0_ADDR+1,x
+    beq @next_line
+
+    ; Align sprite pixels to columns: (shape:00) >> (4 - HSCROL) gives
+    ; high byte = [col 7 | col 8], low byte = [col 9 | ....]
+    sta dc_mask_hi
+    lda #0
+    sta dc_mask_lo
+    lda #4
+    sec
+    sbc dc_shown_hscrol
+    tax
+@align
+    lsr dc_mask_hi
+    ror dc_mask_lo
+    dex
+    bne @align
+
+    lda dc_mask_hi
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda dc_pixel_mask_tbl,x
+    and (PTR_GLYPH7),y
+    bne @hit
+    lda dc_mask_hi
+    and #$0F
+    tax
+    lda dc_pixel_mask_tbl,x
+    and (PTR_GLYPH8),y
+    bne @hit
+    lda dc_mask_lo
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda dc_pixel_mask_tbl,x
+    and (PTR_GLYPH9),y
+    bne @hit
+
+@next_line
+    inc dc_scanline
+    inc dc_scanline
+    iny
+    cpy #8
+    bcc @line_loop
+    clc
+    rts
+
+@hit
     sec
     rts
 .endp
+
+; ------------------------------------------------------------------------------
+; fetch_glyph_ptr — Address of the glyph displayed in one collision cell.
+; Input:  A = collision flags of the cell, Y = displayed column (7..9)
+; Output: A = glyph address low byte, Y = high byte (empty glyph if not blocking)
+; Clobbers: A, X, Y, PTR_GLYPH9 (always filled last by the caller)
+; ------------------------------------------------------------------------------
+.proc fetch_glyph_ptr
+    and #$01
+    beq @empty
+    tya
+    clc
+    adc dc_shown_ring           ; Mirror half makes a modulo unnecessary (max 9 + 47)
+    tay
+    ldx dc_row
+    lda vram_row_offsets_lo,x
+    sta PTR_GLYPH9
+    lda vram_row_offsets_hi,x
+    sta PTR_GLYPH9+1
+    lda (PTR_GLYPH9),y
+    and #$7F                    ; Bit 7 selects PF3 instead of PF2, not the glyph
+    beq @empty
+    ldx #0
+    stx PTR_GLYPH9+1
+    asl                         ; Glyph address = GAME_FONT_ADDR + character * 8
+    asl
+    rol PTR_GLYPH9+1
+    asl
+    rol PTR_GLYPH9+1
+    pha
+    lda PTR_GLYPH9+1
+    clc
+    adc #>GAME_FONT_ADDR
+    tay
+    pla
+    rts
+@empty
+    lda #<dc_empty_glyph
+    ldy #>dc_empty_glyph
+    rts
+.endp
+
+dc_empty_glyph          :8 dta 0
+
+; 4 sprite pixels -> mask of the matching 2-bit glyph pixels
+dc_pixel_mask_tbl
+    dta $00, $03, $0C, $0F, $30, $33, $3C, $3F
+    dta $C0, $C3, $CC, $CF, $F0, $F3, $FC, $FF
 
 ; ==============================================================================
 ; check_dragon_secret_collision
@@ -1029,44 +1251,7 @@ shift_blocking_vram_left    = shift_blocking_cols
     lda #0
     sta fc_secret_collected
 
-    ; Dynamic vertical bounding box based on current animation frame (0..7)
-    lda ANIM_PHASE+1
-    and #$07
-    tax
-
-    lda dragon_y
-    clc
-    adc dragon_frame_min_y,x
-    sec
-    sbc #34
-    bcs @rel_start_pos
-    lda #0
-@rel_start_pos
-    lsr
-    lsr
-    lsr
-    lsr
-    sta dc_dragon_row_min
-
-    lda dragon_y
-    clc
-    adc dragon_frame_max_y,x
-    sec
-    sbc #34
-    bcs @rel_end_pos
-    lda #0
-@rel_end_pos
-    lsr
-    lsr
-    lsr
-    lsr
-    cmp #11
-    bcc @row_max_ok
-    lda #10
-@row_max_ok
-    clc
-    adc #1
-    sta dc_dragon_row_max_p1
+    jsr calc_dragon_rows
 
     ldx dc_dragon_row_min
 @chk_row
@@ -1237,23 +1422,8 @@ shift_blocking_vram_left    = shift_blocking_cols
 @obj_loop
     ; --- Check if already destroyed / collected ---
     ldx fc_screen_id
-    lda screen_destroyed_offsets,x
-    sta ZP_TMP
-
     lda fc_obj_idx
-    lsr
-    lsr
-    lsr
-    clc
-    adc ZP_TMP
-    tax
-
-    lda fc_obj_idx
-    and #$07
-    tay
-
-    lda screen_obj_destroyed,x
-    and fc_bit_mask_tbl,y
+    jsr is_obj_destroyed
     beq @not_destroyed
     jmp @next_obj
 
@@ -1481,22 +1651,7 @@ shift_blocking_vram_left    = shift_blocking_cols
     sta fc_secret_collected
 
     ; 1. Mark as destroyed in bitmask
-    ldx fc_screen_id
-    lda screen_destroyed_offsets,x
-    sta ZP_TMP
-    lda fc_obj_idx
-    lsr
-    lsr
-    lsr
-    clc
-    adc ZP_TMP
-    tax
-    lda fc_obj_idx
-    and #$07
-    tay
-    lda screen_obj_destroyed,x
-    ora fc_bit_mask_tbl,y
-    sta screen_obj_destroyed,x
+    jsr mark_obj_destroyed
 
     ; 2. Erase from GAME_ACTION_VRAM & blocking_col8/9
     jsr erase_cur_object

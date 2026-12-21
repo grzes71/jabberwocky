@@ -15,6 +15,8 @@ STUB_VRAM       = $B000             ; Dedicated 960-byte text buffer ($B000-$B3B
 GAME_ACTION_VRAM   = $6000            ; 1056-byte action playfield Mirror Ring Buffer ($6000-$641F, 11 lines Antic 5 x 96 B)
 RING_ACTION_VRAM   = GAME_ACTION_VRAM ; Alias for mirror ring buffer
 ACTION_ROW_STRIDE  = 96               ; 96 bytes per row in mirror ring buffer (48 primary + 48 duplicate mirror)
+ACTION_TOP_SCANLINE = 42              ; First scanline (= PMG buffer index) of the action playfield:
+                                      ; 8 (ANTIC start) + 24 blank + 8 status line + 2 blank
 GAME_ACTION_VRAM_B = $6400            ; Deprecated alias for backwards compatibility
 GAME_STATUS_VRAM   = $6420            ; 80-byte status bar ($6420-$646F, 2 lines Antic 2)
 BLOCKING_VRAM      = $6400            ; Deprecated alias for legacy blocking grid equate
@@ -381,6 +383,17 @@ screen_buf_a_vram   :440 dta 0
 screen_buf_a_blk    :440 dta 0
 screen_buf_b_vram   :440 dta 0
 screen_buf_b_blk    :440 dta 0
+
+; Destroyed / collected object flags of every screen (see engine/flame_collision.asm)
+screen_obj_destroyed :SCREEN_DESTROYED_SIZE dta 0
+
+    .if WORLD_SCREENS_COUNT > MAX_WORLD_SCREENS
+    .error 'Too many screens for screen_obj_destroyed (MAX_WORLD_SCREENS)'
+    .endif
+
+    .if * > MUSIC_DATA_ADDR
+    .error 'WORLD_DATA and staging buffers exceeded MUSIC_DATA_ADDR ($9000)'
+    .endif
 
 ; ==============================================================================
 ; CMC MUSIC DATA & RELOCATABLE PLAYER (Free RAM $9000 - $A155)

@@ -6,6 +6,8 @@ from typing import Dict
 import pytest
 from py65.devices.mpu6502 import MPU
 
+from flight_sim import draw_solid_dragon, put_solid_tile
+
 
 def parse_labels(lab_path: Path) -> Dict[str, int]:
     """Parse MADS label (.lab) file into a mapping of symbol name -> address."""
@@ -341,6 +343,7 @@ def test_dragon_crash_on_blocking_object(clean_mpu: MPU, labels: Dict[str, int],
 
     # Dragon at row 0 (y=40) overlapping Object 12 (code 51, cols 8..9, rows 0..1)
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
     mpu.memory[labels["OBJ_TYPE_FLAGS"] + 51] = 0x01  # blocking = true
     mpu.memory[labels["DRAGON_DYING"]] = 0
     mpu.memory[labels["DRAGON_P0PF"]] = 0x01          # PF0 collision
@@ -368,6 +371,7 @@ def test_dragon_single_frame_glance_forgiven(clean_mpu: MPU, labels: Dict[str, i
 
     # Dragon overlapping blocking object 12
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
     mpu.memory[labels["OBJ_TYPE_FLAGS"] + 51] = 0x01
     mpu.memory[labels["DRAGON_DYING"]] = 0
 
@@ -391,7 +395,11 @@ def test_dragon_no_crash_on_non_blocking_object(clean_mpu: MPU, labels: Dict[str
     run_subroutine(mpu, labels["INIT_LEVEL_SCREENS"])
     run_subroutine(mpu, labels["INIT_FLAME_COLLISION"])
 
-    # Clear cells under dragon in blocking_col8 and blocking_col9 (rows 0..1) simulating non-blocking decor
+    # A solid tile is displayed under the dragon...
+    for col in (8, 9):
+        put_solid_tile(mpu.memory, labels, col, 0)
+
+    # ...but its cells are clear in blocking_col8 and blocking_col9 (rows 0..1) simulating non-blocking decor
     col8_base = labels["BLOCKING_COL8"]
     col9_base = labels["BLOCKING_COL9"]
     for r in range(11):
@@ -400,10 +408,13 @@ def test_dragon_no_crash_on_non_blocking_object(clean_mpu: MPU, labels: Dict[str
 
     # Dragon at row 0 (y=40)
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
     mpu.memory[labels["DRAGON_DYING"]] = 0
-    mpu.memory[labels["DRAGON_P0PF"]] = 0x01          # PF0 collision with non-blocking decor
 
-    run_subroutine(mpu, labels["CHECK_DRAGON_COLLISIONS"])
+    # Longer than any grace period
+    for _ in range(10):
+        mpu.memory[labels["DRAGON_P0PF"]] = 0x01      # PF0 collision with non-blocking decor
+        run_subroutine(mpu, labels["CHECK_DRAGON_COLLISIONS"])
 
     # Dragon must NOT crash! (remains 0, alive)
     assert mpu.memory[labels["DRAGON_DYING"]] == 0
@@ -435,10 +446,11 @@ def test_dragon_no_crash_on_destroyed_blocking_object(clean_mpu: MPU, labels: Di
 
     # Dragon touches PF pixel at this location
     mpu.memory[labels["DRAGON_Y"]] = 40
+    draw_solid_dragon(mpu.memory, labels)
     mpu.memory[labels["DRAGON_DYING"]] = 0
-    mpu.memory[labels["DRAGON_P0PF"]] = 0x01
-
-    run_subroutine(mpu, labels["CHECK_DRAGON_COLLISIONS"])
+    for _ in range(10):
+        mpu.memory[labels["DRAGON_P0PF"]] = 0x01
+        run_subroutine(mpu, labels["CHECK_DRAGON_COLLISIONS"])
 
     # Destroyed object must not trigger crash!
     assert mpu.memory[labels["DRAGON_DYING"]] == 0

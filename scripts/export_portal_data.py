@@ -941,6 +941,9 @@ def build_memory_report(git_info: Dict[str, str]) -> MemoryReport:
         ZeroPageVarData(symbol="ZP_TMP", address="$84", size=2, description="8-bit scratchpad register / temporary variables"),
         ZeroPageVarData(symbol="PTR_BLK", address="$86", size=2, description="16-bit blocking grid address pointer (BLOCKING_VRAM)"),
         ZeroPageVarData(symbol="PTR_COLL", address="$88", size=2, description="16-bit object collision tiles lookup pointer"),
+        ZeroPageVarData(symbol="PTR_GLYPH7", address="$8A", size=2, description="16-bit pointer to the glyph shown in VRAM column 7"),
+        ZeroPageVarData(symbol="PTR_GLYPH8", address="$8C", size=2, description="16-bit pointer to the glyph shown in VRAM column 8"),
+        ZeroPageVarData(symbol="PTR_GLYPH9", address="$8E", size=2, description="16-bit pointer to the glyph shown in VRAM column 9"),
     ]
 
     os_zp = {
