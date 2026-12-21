@@ -1,0 +1,69 @@
+name: Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request replaces the run in progress
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  test:
+    name: Build & Full Test Suite
+    runs-on: windows-latest           # Same platform and tools as the release workflow
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # Portal data tests read tags and history
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          for ($i = 1; $i -le 3; $i++) {
+            pip install -r requirements.txt
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Warning "pip install failed (attempt $i of 3)"
+            Start-Sleep -Seconds 10
+          }
+          exit 1
+
+      - name: Install GNU Make
+        run: |
+          for ($i = 1; $i -le 3; $i++) {
+            choco install make -y
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Warning "choco install make failed (attempt $i of 3)"
+            Start-Sleep -Seconds 10
+          }
+          exit 1
+
+      - name: Install Mad-Assembler (MADS)
+        run: |
+          $madsDir = "C:\Apps\Mad-Assembler-2.1.6\bin\windows_x86_64"
+          New-Item -ItemType Directory -Force -Path $madsDir | Out-Null
+          curl.exe --retry 3 --retry-delay 5 -L -f -s -S "https://raw.githubusercontent.com/tebe6502/Mad-Assembler/2.1.6/bin/windows_x86_64/mads.exe" -o "$madsDir\mads.exe"
+          if (!(Test-Path "$madsDir\mads.exe")) { throw "MADS download failed" }
+
+      - name: Build Atari XEX
+        run: make all
+
+      - name: Run full test suite
+        run: make test
