@@ -36,25 +36,25 @@ Start - End     Size (B)   Segment / Name       Type
 $0800 - $080A         11   CODE                 code
 $080B - $1FFC       6130   ENGINE               code
 [ FREE SPACE: $1FFD - $27FF (2051 bytes) ]
-$2800 - $3DD8       5593   CODE                 code
-[ FREE SPACE: $3DD9 - $3FFF (551 bytes) ]
+$2800 - $3DD7       5592   CODE                 code
+[ FREE SPACE: $3DD8 - $3FFF (552 bytes) ]
 $4000 - $5B67       7016   VRAM                 data
 [ FREE SPACE: $5B68 - $5BFF (152 bytes) ]
 $5C00 - $5FFF       1024   FONT                 data
 [ FREE SPACE: $6000 - $660F (1552 bytes) ]
 $6610 - $6781        370   DLIST                display_list
 [ FREE SPACE: $6782 - $67FF (126 bytes) ]
-$6800 - $8BCC       9165   FONT                 data
-[ FREE SPACE: $8BCD - $8FFF (1075 bytes) ]
+$6800 - $8BFF       9216   FONT                 data
+[ FREE SPACE: $8C00 - $8FFF (1024 bytes) ]
 $9000 - $9921       2338   MUSIC_DATA_ADDR      code
 [ FREE SPACE: $9922 - $99FF (222 bytes) ]
-$9A00 - $A155       1878   CMC_PLAYER_ADDR      code
-[ FREE SPACE: $A156 - $AFFF (3754 bytes) ]
+$9A00 - $A487       2696   CMC_PLAYER_ADDR      code
+[ FREE SPACE: $A488 - $AFFF (2936 bytes) ]
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   37291 bytes
-Total Free RAM:    9813 bytes (20.8% free headroom)
+Total RAM Used:   38159 bytes
+Total Free RAM:    8945 bytes (19.0% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

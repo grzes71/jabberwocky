@@ -37,15 +37,15 @@
   {
     "name": "CODE",
     "start_address": "$2800",
-    "end_address": "$3DD8",
-    "size": 5593,
+    "end_address": "$3DD7",
+    "size": 5592,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$3DD9",
+    "start_address": "$3DD8",
     "end_address": "$3FFF",
-    "size": 551,
+    "size": 552,
     "type": "free"
   },
   {
@@ -93,15 +93,15 @@
   {
     "name": "FONT",
     "start_address": "$6800",
-    "end_address": "$8BCC",
-    "size": 9165,
+    "end_address": "$8BFF",
+    "size": 9216,
     "type": "data"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$8BCD",
+    "start_address": "$8C00",
     "end_address": "$8FFF",
-    "size": 1075,
+    "size": 1024,
     "type": "free"
   },
   {
@@ -121,15 +121,15 @@
   {
     "name": "CMC_PLAYER_ADDR",
     "start_address": "$9A00",
-    "end_address": "$A155",
-    "size": 1878,
+    "end_address": "$A487",
+    "size": 2696,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$A156",
+    "start_address": "$A488",
     "end_address": "$AFFF",
-    "size": 3754,
+    "size": 2936,
     "type": "free"
   },
   {
