@@ -1,13 +1,17 @@
 import pytest
 from PIL import Image, ImageDraw
 
-from sprite_studio.models import Sprite, Project
+from sprite_studio.models import Frame, Sprite, Project
 from sprite_studio.validation import validate_project
 from sprite_studio.io import save_project, load_project
+from sprite_studio.palette import get_atari_rgb, nearest_atari_color
 from sprite_studio.image_import import (
     compute_slice_ranges,
     load_image,
     import_raster_frames,
+    convert_indexed_frame,
+    default_index_mapping,
+    get_index_colors,
     ImageImportError,
 )
 
@@ -378,6 +382,73 @@ class TestImageImportAcceptance:
         assert all(row == "11111111" for row in frames[0].pixels)
 
 
+INDEXED_COLORS = {0: (0, 0, 0), 1: (200, 40, 40), 2: (40, 40, 220), 3: (255, 255, 255)}
+
+
+def create_indexed_image(rows, colors=None) -> Image.Image:
+    """Build a palette image whose pixels are the given palette indices."""
+    colors = colors or INDEXED_COLORS
+    img = Image.new("P", (len(rows[0]), len(rows)))
+    palette = [0] * 768
+    for index, rgb in colors.items():
+        palette[index * 3:index * 3 + 3] = rgb
+    img.putpalette(palette)
+    img.putdata([index for row in rows for index in row])
+    return img
+
+
+class TestIndexMapping:
+    ROW = [0, 1, 2, 3, 3, 2, 1, 0]
+
+    def test_default_mapping_reads_index_bits_as_first_then_second_sprite(self):
+        mapping = default_index_mapping([0, 1, 2, 3])
+        frame = Frame(pixels=convert_indexed_frame(create_indexed_image([self.ROW]), 1, mapping))
+        sprite = Sprite(height=1, color_mode=4, frames=[frame])
+        assert sprite.get_layer_pixels(0, 0) == ["00111100"]
+        assert sprite.get_layer_pixels(0, 1) == ["01011010"]
+
+    def test_default_mapping_keeps_index_when_some_are_unused(self):
+        assert default_index_mapping([0, 3]) == {0: "0", 3: "3"}
+
+    def test_default_mapping_uses_order_for_indices_above_three(self):
+        assert default_index_mapping([4, 7, 9, 200]) == {4: "0", 7: "2", 9: "1", 200: "3"}
+
+    def test_custom_mapping_can_merge_indices(self):
+        mapping = {0: "3", 1: "1", 2: "1", 3: "0"}
+        assert convert_indexed_frame(create_indexed_image([self.ROW]), 1, mapping) == ["31100113"]
+
+    def test_index_colors_survive_png_file(self, tmp_path):
+        path = tmp_path / "indexed.png"
+        create_indexed_image([self.ROW]).save(path)
+        assert get_index_colors(load_image(path)) == INDEXED_COLORS
+
+    def test_index_colors_need_a_palette_with_at_most_four_used_colours(self):
+        assert get_index_colors(Image.new("RGB", (8, 8))) is None
+        colors = {i: (i * 20, 0, 0) for i in range(5)}
+        assert get_index_colors(create_indexed_image([[0, 1, 2, 3, 4]], colors)) is None
+
+    @pytest.mark.parametrize("fit_mode", ["fit", "stretch", "crop"])
+    def test_scaling_preserves_indices(self, fit_mode):
+        rows = [self.ROW, self.ROW[4:] + self.ROW[:4]]
+        big = create_indexed_image(rows).resize((40, 10), Image.Resampling.NEAREST)
+        mapping = default_index_mapping([0, 1, 2, 3])
+        assert convert_indexed_frame(big, 2, mapping, fit_mode) == ["02133120", "31200213"]
+
+    def test_downscaling_picks_the_colour_covering_most_of_a_pixel(self):
+        block = [[1, 1, 1], [1, 2, 1], [1, 1, 2]]
+        img = create_indexed_image([row * 8 for row in block])
+        assert convert_indexed_frame(img, 1, default_index_mapping([0, 1, 2, 3])) == ["2" * 8]
+
+    def test_letterbox_padding_stays_empty(self):
+        mapping = {0: "3", 1: "1", 2: "2", 3: "0"}
+        pixels = convert_indexed_frame(create_indexed_image([[0] * 8] * 2), 4, mapping, "fit")
+        assert pixels == ["00000000", "33333333", "33333333", "00000000"]
+
+    def test_crop_keeps_the_centre(self):
+        wide = create_indexed_image([[1] * 4 + [3] * 8 + [2] * 4])
+        assert convert_indexed_frame(wide, 1, default_index_mapping([1, 2, 3]), "crop") == ["33333333"]
+
+
 @pytest.fixture(scope="session")
 def qapp():
     import sys
@@ -491,3 +562,114 @@ class TestImageImportDialogUI:
         win._redo()
         assert len(win.current_sprite.frames) == 2
 
+
+
+class TestImportDialogIndexMapping:
+    ROWS = [[0, 1, 2, 3, 3, 2, 1, 0]] * 4
+
+    @pytest.fixture
+    def indexed_png(self, tmp_path):
+        path = tmp_path / "indexed.png"
+        create_indexed_image(self.ROWS).save(path)
+        return path
+
+    @pytest.fixture
+    def dialog(self, qapp, indexed_png):
+        from sprite_studio.widgets.import_dialog import ImageImportDialog
+        return ImageImportDialog(image_path=indexed_png, target_height=4, color1=0x12, color2=0x34)
+
+    @staticmethod
+    def select_bits(dialog, index, pixel):
+        combo = dialog.mapping_combos[index]
+        combo.setCurrentIndex(combo.findData(pixel))
+
+    def test_default_bits_are_shown_and_used(self, dialog):
+        assert not dialog.mapping_group.isHidden()
+        labels = [dialog.mapping_combos[i].currentText()[:2] for i in range(4)]
+        assert labels == ["00", "01", "10", "11"]
+        assert dialog.get_imported_frames()[0].pixels == ["02133120"] * 4
+
+    def test_changing_bits_updates_frames(self, dialog):
+        self.select_bits(dialog, 1, "1")
+        self.select_bits(dialog, 2, "2")
+        assert dialog.get_imported_frames()[0].pixels == ["01233210"] * 4
+
+    def test_threshold_and_inverse_are_off_while_mapping(self, dialog):
+        assert not dialog.slider_th.isEnabled()
+        assert not dialog.chk_inverse.isEnabled()
+        dialog.combo_color_mode.setCurrentIndex(0)
+        assert dialog.mapping_group.isHidden()
+        assert dialog.slider_th.isEnabled()
+        assert dialog.chk_inverse.isEnabled()
+        assert dialog.get_atari_colors() is None
+
+    def test_mapping_hidden_for_truecolour_image(self, qapp, tmp_path):
+        from sprite_studio.widgets.import_dialog import ImageImportDialog
+        path = tmp_path / "rgb.png"
+        Image.new("RGB", (8, 4), (200, 10, 10)).save(path)
+        dlg = ImageImportDialog(image_path=path, target_height=4)
+        dlg.combo_color_mode.setCurrentIndex(1)
+        assert dlg.mapping_group.isHidden()
+        assert dlg.slider_th.isEnabled()
+
+    def test_atari_preview_starts_with_converted_png_colours(self, dialog):
+        assert not dialog.chk_atari.isChecked()
+        assert dialog.get_atari_colors() is None
+        dialog.chk_atari.setChecked(True)
+        first, second = dialog.get_atari_colors()
+        # Default bits: index 2 lights the first sprite, index 1 the second one.
+        assert first == nearest_atari_color(INDEXED_COLORS[2])
+        assert second == nearest_atari_color(INDEXED_COLORS[1])
+        canvas = dialog.binary_canvas
+        assert canvas._get_pixel_color("1") == get_atari_rgb(first)
+        assert canvas._get_pixel_color("2") == get_atari_rgb(second)
+        assert canvas._get_pixel_color("3") == get_atari_rgb(first | second)
+
+    def test_black_sprite_colour_is_previewed_as_black(self, dialog, monkeypatch):
+        dialog.chk_atari.setChecked(True)
+        monkeypatch.setattr("sprite_studio.widgets.import_dialog.AtariColorDialog.get_color",
+                            lambda *args, **kwargs: (0, True))
+        dialog.btn_atari_color1.click()
+        assert dialog.binary_canvas._get_pixel_color("1") == get_atari_rgb(0)
+
+    def test_colours_follow_mapping_until_picked_by_hand(self, dialog, monkeypatch):
+        dialog.chk_atari.setChecked(True)
+        monkeypatch.setattr("sprite_studio.widgets.import_dialog.AtariColorDialog.get_color",
+                            lambda *args, **kwargs: (0xC8, True))
+        dialog.btn_atari_color1.click()
+        assert dialog.get_atari_colors()[0] == 0xC8
+        self.select_bits(dialog, 1, "1")
+        self.select_bits(dialog, 2, "2")
+        assert dialog.get_atari_colors() == (0xC8, nearest_atari_color(INDEXED_COLORS[2]))
+
+    def test_sprite_colour_kept_when_no_index_uses_that_sprite_alone(self, dialog):
+        dialog.chk_atari.setChecked(True)
+        self.select_bits(dialog, 2, "0")
+        assert dialog.get_atari_colors()[0] == 0x12
+
+    @pytest.mark.parametrize("atari_preview", [False, True])
+    def test_import_saves_colours_only_with_atari_preview(self, qapp, indexed_png, monkeypatch, atari_preview):
+        from sprite_studio.main import MainWindow
+        from PySide6.QtWidgets import QDialog
+
+        win = MainWindow()
+        win._on_add_sprite()
+        sprite = win.current_sprite
+        before = (sprite.color, sprite.color2, sprite.color_mode)
+
+        def accept(dialog):
+            dialog.chk_atari.setChecked(atari_preview)
+            return QDialog.Accepted
+
+        monkeypatch.setattr("sprite_studio.main.QFileDialog.getOpenFileName", lambda *a, **k: (str(indexed_png), ""))
+        monkeypatch.setattr("sprite_studio.main.ImageImportDialog.exec", accept)
+        monkeypatch.setattr("sprite_studio.main.QMessageBox.information", lambda *a, **k: None)
+        win.action_import_image()
+
+        converted = (nearest_atari_color(INDEXED_COLORS[2]), nearest_atari_color(INDEXED_COLORS[1]))
+        after = (*(converted if atari_preview else before[:2]), 4)
+        assert (sprite.color, sprite.color2, sprite.color_mode) == after
+        win._undo()
+        assert (sprite.color, sprite.color2, sprite.color_mode) == before
+        win._redo()
+        assert (sprite.color, sprite.color2, sprite.color_mode) == after

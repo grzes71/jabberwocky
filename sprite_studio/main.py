@@ -330,11 +330,14 @@ class MainWindow(QMainWindow):
                 old_frames = list(spr.frames)
                 old_height = spr.height
                 old_color_mode = spr.color_mode
+                old_colors = (spr.color, spr.color2)
+                new_colors = dialog.get_atari_colors() or old_colors
                 new_height = dialog.get_target_height()
 
                 def do():
                     if imported_mode == 4 and spr.color_mode == 2:
                         spr.color_mode = 4
+                    spr.color, spr.color2 = new_colors
                     if new_height != old_height:
                         adjusted = []
                         for f in spr.frames:
@@ -353,6 +356,7 @@ class MainWindow(QMainWindow):
                 def undo():
                     spr.height = old_height
                     spr.color_mode = old_color_mode
+                    spr.color, spr.color2 = old_colors
                     spr.frames = list(old_frames)
                     self.list_widget.update_sprite_display(spr)
                     self.props.update_from_sprite(spr)

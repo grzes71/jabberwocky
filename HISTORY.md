@@ -2,6 +2,23 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Mapowanie kolorów i podgląd Atari przy imporcie w Sprite Studio
+
+- **Sprite Studio**:
+  - [sprite_studio/widgets/import_dialog.py](sprite_studio/widgets/import_dialog.py): Dla indeksowanego obrazka do 4 kolorów okno importu pozwala wybrać bity (pierwszy i drugi sprajt) dla każdego indeksu. Domyślnie 0→00, 1→01, 2→10, 3→11; wcześniej indeks 1 trafiał do pierwszego sprajta, a 2 do drugiego.
+  - Nowe pole „Preview in Atari colors” włącza podgląd w kolorach Atari. Kolory obu sprajtów są wstępnie dobrane z palety PNG i można je zmienić, a kolor nakładania wynika z OR, jak w GTIA.
+  - [sprite_studio/main.py](sprite_studio/main.py): Przy włączonym podglądzie import zapisuje oba kolory w sprajcie; cofnięcie przywraca poprzednie.
+  - [sprite_studio/image_import.py](sprite_studio/image_import.py): Skalowanie takiego obrazka zachowuje indeksy zamiast przeliczać je na jasność.
+  - [sprite_studio/palette.py](sprite_studio/palette.py): Paleta studia miała odwróconą kolejność odcieni (np. `$C4` było fioletowe zamiast zielonego). Teraz zawiera kolory PAL zmierzone w emulatorze atari800. Wartości zapisane w plikach sprajtów się nie zmieniły.
+- **Testy automatyczne**:
+  - [tests/test_image_import.py](tests/test_image_import.py), [tests/test_sprite_palette.py](tests/test_sprite_palette.py): Mapowanie, skalowanie, okno importu, zapis i cofanie kolorów oraz paleta.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis importu indeksowanych PNG.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 397/397 zakończone sukcesem.
+
+
 ## [2026-12-22] - Porządki w kodzie i niewidoczna przebudowa poziomu
 
 - **Silnik gry**:

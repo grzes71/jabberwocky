@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, Sequence, Tuple
 import numpy as np
 from PIL import Image
 
@@ -9,6 +9,10 @@ from sprite_studio.models import Frame
 
 SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp"}
 MAX_DIMENSION = 8192
+
+# Default pixel for colour index 0..3. The index bits are read as "first sprite, second
+# sprite", while a pixel keeps the first sprite (Player 0) in bit 0, hence 1 <-> 2.
+DEFAULT_INDEX_PIXELS = ("0", "2", "1", "3")
 
 
 class ImageImportError(Exception):
@@ -293,6 +297,77 @@ def convert_frame_to_pixels(
         result_grid.append("".join(row_chars))
 
     return result_grid
+
+
+def get_index_colors(image: Image.Image) -> Dict[int, Tuple[int, int, int]] | None:
+    """
+    Return {palette index: RGB} for the indices used by an indexed image, in index order.
+    Returns None when the image has no palette or uses more than 4 indices.
+    """
+    if image.mode != "P":
+        return None
+    used = image.getcolors(maxcolors=4)
+    if used is None:
+        return None
+    palette = image.getpalette("RGB") or []
+    return {
+        index: tuple((palette[index * 3:index * 3 + 3] + [0, 0, 0])[:3])
+        for index in sorted(index for _, index in used)
+    }
+
+
+def default_index_mapping(indices: Sequence[int]) -> Dict[int, str]:
+    """Map colour indices to pixels; indices above 3 are numbered by their order."""
+    ordered = sorted(indices)
+    if ordered and ordered[-1] > 3:
+        return {index: DEFAULT_INDEX_PIXELS[pos] for pos, index in enumerate(ordered)}
+    return {index: DEFAULT_INDEX_PIXELS[index] for index in ordered}
+
+
+def convert_indexed_frame(
+    frame_image: Image.Image,
+    target_height: int,
+    mapping: Dict[int, str],
+    fit_mode: str = "fit",
+    target_width: int = 8,
+) -> List[str]:
+    """
+    Convert an indexed frame to pixels through `mapping` ({palette index: '0'..'3'}).
+
+    Colours are never blended: when scaling, each target pixel takes the index that
+    covers most of its area. Letterbox padding is always '0'.
+    """
+    src_w, src_h = frame_image.size
+    fit_norm = fit_mode.strip().lower()
+    out_w, out_h = target_width, target_height
+    box = (0.0, 0.0, float(src_w), float(src_h))
+
+    if fit_norm == "crop":
+        scale = max(target_width / src_w, target_height / src_h)
+        crop_w, crop_h = min(src_w, target_width / scale), min(src_h, target_height / scale)
+        left, top = (src_w - crop_w) / 2, (src_h - crop_h) / 2
+        box = (left, top, left + crop_w, top + crop_h)
+    elif fit_norm != "stretch":
+        scale = min(target_width / src_w, target_height / src_h)
+        out_w = max(1, min(target_width, round(src_w * scale)))
+        out_h = max(1, min(target_height, round(src_h * scale)))
+
+    source = np.asarray(frame_image)
+    indices = sorted(mapping)
+    coverage = np.stack([
+        np.asarray(
+            Image.fromarray((source == index).astype(np.float32)).resize(
+                (out_w, out_h), Image.Resampling.BOX, box=box
+            )
+        )
+        for index in indices
+    ])
+    winners = coverage.argmax(axis=0)
+
+    pad_x, pad_y = (target_width - out_w) // 2, (target_height - out_h) // 2
+    grid = np.full((target_height, target_width), "0")
+    grid[pad_y:pad_y + out_h, pad_x:pad_x + out_w] = np.array([mapping[i] for i in indices])[winners]
+    return ["".join(row) for row in grid]
 
 
 def convert_frame_to_binary(

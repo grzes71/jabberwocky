@@ -264,6 +264,7 @@ Aplikacja desktopowa w PySide6 do projektowania wieloklatkowych sprajtów PMG At
 - Siatka edycyjna z podglądem pikseli PMG (pojedyncza i podwójna szerokość).
 - Obsługa wielu klatek animacji z kontrolą czasu trwania i podglądem na żywo.
 - Import obrazów rastrowych z dopasowaniem luminancji, kadrowaniem i skalowaniem proporcji.
+- Import indeksowanych PNG (do 4 kolorów) z mapowaniem indeksu koloru na bity obu sprajtów (domyślnie 0→00, 1→01, 2→10, 3→11; pierwszy bit to pierwszy sprajt) i z podglądem w kolorach Atari wstępnie dobranych z palety PNG.
 - Eksport do formatu JSON kompilowanego przez `scripts/compile_sprites.py`.
 
 Uruchomienie:
