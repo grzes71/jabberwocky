@@ -1008,10 +1008,21 @@ render_fire
     rts
 
 @render_active
-    ; Compute destination Y = dragon_y + 10
+    ; The fire starts at the hot spot of the displayed dragon frame (set in Sprite Studio)
+    lda ANIM_PHASE+1
+    and #$07
+    tay
+    lda dragon_x                ; Color clock of the hot spot
+    clc
+    adc dragon_frame_hotspot_x,y
+    sta ZP_TMP
+
+    ; Destination Y: the middle of the 7 flame scanlines lies on the hot spot
     lda dragon_y
     clc
-    adc #10
+    adc dragon_frame_hotspot_y,y
+    sec
+    sbc #3
     sta fire_prev_y
     tax
 
@@ -1054,11 +1065,11 @@ render_fire
     sta cur_sizem
     sta SIZEM
 
-    ; Compute and set HPOSM0..3 = dragon_x + offset (or 0 if inactive)
+    ; Compute and set HPOSM0..3 = hot spot + offset (or 0 if inactive)
     lda fire_off_m0,x
     beq @m0_off
     clc
-    adc dragon_x
+    adc ZP_TMP
 @m0_off
     sta cur_hposm0
     sta HPOSM0
@@ -1066,7 +1077,7 @@ render_fire
     lda fire_off_m1,x
     beq @m1_off
     clc
-    adc dragon_x
+    adc ZP_TMP
 @m1_off
     sta cur_hposm1
     sta HPOSM1
@@ -1074,7 +1085,7 @@ render_fire
     lda fire_off_m2,x
     beq @m2_off
     clc
-    adc dragon_x
+    adc ZP_TMP
 @m2_off
     sta cur_hposm2
     sta HPOSM2
@@ -1082,7 +1093,7 @@ render_fire
     lda fire_off_m3,x
     beq @m3_off
     clc
-    adc dragon_x
+    adc ZP_TMP
 @m3_off
     sta cur_hposm3
     sta HPOSM3
@@ -3247,15 +3258,15 @@ fire_snd_audc2      dta $83, $85, $87, $89, $8B, $8C, $8D, $8E ; Ch 2 Volume (di
 fire_sizem_tbl
     dta $00, $01, $05, $07, $17, $1F, $5F, $7F
 
-; Horizontal offsets from dragon_x for M0..M3 (0 = inactive/offscreen)
+; Horizontal offsets from the hot spot for M0..M3 (0 = inactive/offscreen)
 fire_off_m0
-    dta 8, 8, 8, 8, 8, 8, 8, 8
+    dta 1, 1, 1, 1, 1, 1, 1, 1
 fire_off_m1
-    dta 0, 12, 12, 16, 16, 16, 16, 16
+    dta 0, 5, 5, 9, 9, 9, 9, 9
 fire_off_m2
-    dta 0, 0, 16, 20, 20, 24, 24, 24
+    dta 0, 0, 9, 13, 13, 17, 17, 17
 fire_off_m3
-    dta 0, 0, 0, 0, 24, 28, 28, 32
+    dta 0, 0, 0, 0, 17, 21, 21, 25
 
 ; Pattern byte offset per frame (7 bytes per frame)
 fire_pattern_idx

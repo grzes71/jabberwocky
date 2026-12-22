@@ -9,9 +9,9 @@
 ;   Tier 4: VRAM erasure of destroyed object instances ($W \times H$ cells set to $00)
 ; ==============================================================================
 
-FLAME_COL_MIN           = 10            ; Mode 5 char column at dragon_x (64) + 8 color clocks
+FLAME_COL_BASE          = 10            ; Mode 5 char column of a flame starting at color clock 72
 
-; Maximum VRAM column reached by flame per fire animation frame (0..7)
+; Maximum VRAM column reached by such a flame per fire animation frame (0..7)
 flame_col_max_tbl
     dta 11, 12, 13, 15, 16, 17, 18, 18
 
@@ -84,6 +84,7 @@ dragon_stream_ptr       dta a(0)        ; Pointer to blocking buffer of current 
 fc_flame_row_min        dta 0
 fc_flame_row_max        dta 0
 fc_flame_row_max_p1     dta 0
+fc_flame_col_min        dta 0
 fc_flame_col_max        dta 0
 fc_flame_col_max_p1     dta 0
 
@@ -258,7 +259,11 @@ fc_energy_cnt           dta 0
     ; Reset latch now that we are processing it
     lda #0
     sta flame_m_pf
+    lda fire_prev_y
+    bne @flame_was_drawn
+    rts
 
+@flame_was_drawn
     ; Preserve ZP pointers on stack
     lda PTR_SRC
     pha
@@ -280,26 +285,35 @@ fc_energy_cnt           dta 0
     ; --------------------------------------------------------------------------
     ; TIER 2: Calculate Flame Bounding Box in VRAM Coordinates
     ; --------------------------------------------------------------------------
-    ; Flame columns: min = 10, max = flame_col_max_tbl[fire_frame]
+    ; Flame columns, from the position where render_fire has drawn it:
+    ; min = (cur_hposm0 - 32) / 4, max = flame_col_max_tbl[fire_frame] - (FLAME_COL_BASE - min)
+    lda cur_hposm0
+    sec
+    sbc #32
+    lsr
+    lsr
+    sta fc_flame_col_min
     ldx fire_frame
     cpx #8
     bcc @frame_ok
     ldx #7
 @frame_ok
     lda flame_col_max_tbl,x
+    clc
+    adc fc_flame_col_min
+    sec
+    sbc #FLAME_COL_BASE
     sta fc_flame_col_max
     clc
     adc #1
     sta fc_flame_col_max_p1
 
     ; Flame rows:
-    ; Flame covers scanlines dragon_y + 10 .. dragon_y + 16 (7 scanlines).
-    ; rel_start = dragon_y + 10 - ACTION_TOP_SCANLINE
-    ; rel_end   = dragon_y + 16 - ACTION_TOP_SCANLINE
-    ; row = rel / 16 (4 right shifts)
-    lda dragon_y
+    ; The displayed flame covers scanlines fire_prev_y .. fire_prev_y + 6.
+    ; row = (scanline - ACTION_TOP_SCANLINE) / 16 (4 right shifts)
+    lda fire_prev_y
     sec
-    sbc #ACTION_TOP_SCANLINE - 10
+    sbc #ACTION_TOP_SCANLINE
     bcs @rel_start_pos
     lda #0
 @rel_start_pos
@@ -309,9 +323,9 @@ fc_energy_cnt           dta 0
     lsr
     sta fc_flame_row_min
 
-    lda dragon_y
+    lda fire_prev_y
     sec
-    sbc #ACTION_TOP_SCANLINE - 16
+    sbc #ACTION_TOP_SCANLINE - 6
     bcs @rel_end_pos
     lda #0
 @rel_end_pos
@@ -541,11 +555,11 @@ fc_energy_cnt           dta 0
 
     ; cur_vram_x is negative (-31..-1)
     ; Since cur_vram_x < 0 <= flame_col_max, it passes left bound test automatically.
-    ; Test right edge: cur_vram_x + cur_obj_w > FLAME_COL_MIN (10)
+    ; Test right edge: cur_vram_x + cur_obj_w > fc_flame_col_min
     clc
     adc fc_cur_obj_w
     bmi @skip_to_next           ; Right edge still off-screen to left -> no overlap
-    cmp #FLAME_COL_MIN
+    cmp fc_flame_col_min
     bcc @skip_to_next
     beq @skip_to_next
     jmp @check_flame_tiles
@@ -556,10 +570,10 @@ fc_energy_cnt           dta 0
     cmp fc_flame_col_max_p1
     bcs @skip_to_next           ; Object too far to the right -> no overlap
 
-    ; Test right edge: cur_vram_x + cur_obj_w > FLAME_COL_MIN (10)
+    ; Test right edge: cur_vram_x + cur_obj_w > fc_flame_col_min
     clc
     adc fc_cur_obj_w
-    cmp #FLAME_COL_MIN
+    cmp fc_flame_col_min
     bcc @skip_to_next
     beq @skip_to_next
 
@@ -599,13 +613,13 @@ fc_energy_cnt           dta 0
     sta fc_chk_r_end
 
     ; Determine col range:
-    ; c_start = max(10, fc_cur_vram_x)
+    ; c_start = max(fc_flame_col_min, fc_cur_vram_x)
     lda fc_cur_vram_x
-    bmi @c_start_min            ; negative vram_x -> start at FLAME_COL_MIN (10)
-    cmp #FLAME_COL_MIN          ; 10
+    bmi @c_start_min            ; negative vram_x -> start at fc_flame_col_min
+    cmp fc_flame_col_min
     bcs @c_start_obj
 @c_start_min
-    lda #FLAME_COL_MIN
+    lda fc_flame_col_min
 @c_start_obj
     sta fc_chk_c_start
 

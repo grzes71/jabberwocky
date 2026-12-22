@@ -6,7 +6,7 @@ from typing import Dict
 import pytest
 from py65.devices.mpu6502 import MPU
 
-from flight_sim import draw_solid_dragon, put_solid_tile
+from flight_sim import draw_solid_dragon, put_solid_tile, show_flame
 
 
 def parse_labels(lab_path: Path) -> Dict[str, int]:
@@ -89,7 +89,7 @@ def test_flame_collision_symbols_exist(labels: Dict[str, int]):
         "FLAME_M_PF",
         "SCREEN_OBJ_DESTROYED",
         "ERASE_CUR_OBJECT",
-        "FLAME_COL_MIN",
+        "FC_FLAME_COL_MIN",
         "FLAME_COL_MAX_TBL",
         "VRAM_ROW_OFFSETS_LO",
         "VRAM_ROW_OFFSETS_HI",
@@ -175,9 +175,8 @@ def test_flame_destroys_object_in_path(clean_mpu: MPU, labels: Dict[str, int], p
     flags_base = labels["OBJ_TYPE_FLAGS"]
     mpu.memory[flags_base + 56] = 0x01
 
-    # 2. Position dragon facing row 10: dragon_y = 187
-    # (rel_start = 187 - 24 = 163, row = 163 // 16 = 10)
-    mpu.memory[labels["DRAGON_Y"]] = 187
+    # 2. Flame drawn inside row 10
+    show_flame(mpu.memory, labels, 10)
     mpu.memory[labels["FIRE_STATE"]] = 2     # PEAK HOLD
     mpu.memory[labels["FIRE_FRAME"]] = 7     # Full reach (cols 10..18)
     mpu.memory[labels["FLAME_M_PF"]] = 0x01   # Hardware collision with PF0
@@ -220,8 +219,8 @@ def test_flame_different_row_does_not_destroy_object(clean_mpu: MPU, labels: Dic
     initial_tile = mpu.memory[cell_r10_c10]
     assert initial_tile != 0
 
-    # Dragon on row 2 (dragon_y = 60: rel_start = 36 // 16 = row 2)
-    mpu.memory[labels["DRAGON_Y"]] = 60
+    # Flame on row 2
+    show_flame(mpu.memory, labels, 2)
     mpu.memory[labels["FIRE_STATE"]] = 1
     mpu.memory[labels["FIRE_FRAME"]] = 4
     mpu.memory[labels["FLAME_M_PF"]] = 0x02
@@ -266,7 +265,7 @@ def test_flame_destroyed_object_not_reprocessed(clean_mpu: MPU, labels: Dict[str
     mpu.memory[cell_r10_c10] = 0xAA
 
     # Aim dragon right at it (row 10)
-    mpu.memory[labels["DRAGON_Y"]] = 187
+    show_flame(mpu.memory, labels, 10)
     mpu.memory[labels["FIRE_STATE"]] = 2
     mpu.memory[labels["FIRE_FRAME"]] = 7
     mpu.memory[labels["FLAME_M_PF"]] = 0x01
@@ -297,7 +296,7 @@ def test_flame_non_blocking_object_not_destroyed(clean_mpu: MPU, labels: Dict[st
     mpu.memory[flags_base + 56] = 0x00
 
     # Aim dragon right at it with active fire and hit (row 10)
-    mpu.memory[labels["DRAGON_Y"]] = 187
+    show_flame(mpu.memory, labels, 10)
     mpu.memory[labels["FIRE_STATE"]] = 2
     mpu.memory[labels["FIRE_FRAME"]] = 7
     mpu.memory[labels["FLAME_M_PF"]] = 0x01
@@ -479,8 +478,7 @@ def test_flame_empty_glyph_ignored_by_collision(clean_mpu: MPU, labels: Dict[str
 
     run_subroutine(mpu, labels["INIT_FLAME_COLLISION"])
 
-    # Dragon at y=30 gives scanlines 30-24..30-18 = 6..12 -> row 0
-    mpu.memory[labels["DRAGON_Y"]] = 30
+    show_flame(mpu.memory, labels, 0)
     mpu.memory[labels["FIRE_STATE"]] = 1
 
     # CASE 1: Flame frame 0 -> flame reaches col 11 (flame_col_max_tbl[0] = 11)

@@ -262,6 +262,15 @@ def draw_solid_dragon(memory: bytearray, labels: Dict[str, int]) -> None:
     memory[player + first:player + last + 1] = b"\xff" * (last + 1 - first)
 
 
+def show_flame(memory: bytearray, labels: Dict[str, int], row: int) -> None:
+    """State left by RENDER_FIRE when the flame was drawn inside one playfield row.
+
+    For tests that call the flame collision directly, without the game loop drawing the fire.
+    """
+    memory[labels["FIRE_PREV_Y"]] = labels["ACTION_TOP_SCANLINE"] + row * ROW_HEIGHT + 4
+    memory[labels["CUR_HPOSM0"]] = labels["DRAGON_START_X"] + 8
+
+
 def put_solid_tile(memory: bytearray, labels: Dict[str, int], col: int, row: int, char: int = 1) -> None:
     """Show a fully filled character in displayed column `col` of the playfield."""
     memory[labels["GAME_ACTION_VRAM"] + row * 96 + memory[labels["RING_COL_OFFSET"]] + col] = char
