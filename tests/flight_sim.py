@@ -67,6 +67,7 @@ class FrameResult:
     crashed: bool               # Engine started a crash in this frame's VBI
     collected: bool             # Engine picked up a secret in this frame's VBI
     pixels: List[Pixel]         # Overlap shown on screen after this frame's logic
+    cycles: int                 # CPU cycles of the VBI and the main loop together
 
 
 @dataclass
@@ -220,7 +221,7 @@ class Flight:
         """Advance one TV frame at a fixed scroll speed (8.8) and height; the dragon never dies."""
         self._shown = self._scrolled
         self["FC_SECRET_COLLECTED"] = 0
-        self.call("VBLANK_GAME")
+        cycles = self.call("VBLANK_GAME")
         collected = bool(self["FC_SECRET_COLLECTED"])
         crashed = self["DRAGON_DYING"] == DEATH_STATE_CRASH
         self["DRAGON_DYING"] = 0
@@ -233,7 +234,7 @@ class Flight:
             self[name] = 0
         if fire:
             self.call("START_FIRE")
-        self.call("GAME_RUN")
+        cycles += self.call("GAME_RUN")
         if self["RING_COL_OFFSET"] != self._ring:
             self._ring = self["RING_COL_OFFSET"]
             self._scrolled += 1
@@ -242,7 +243,7 @@ class Flight:
         for pixel in pixels:
             latch |= 1 << pixel.color
         self["DRAGON_P0PF"] = latch
-        return FrameResult(crashed, collected, pixels)
+        return FrameResult(crashed, collected, pixels, cycles)
 
 
 def draw_solid_dragon(memory: bytearray, labels: Dict[str, int]) -> None:

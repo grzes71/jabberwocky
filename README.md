@@ -52,7 +52,7 @@ Projekt łączy tradycyjne programowanie w asemblerze 6502 (MADS) z nowoczesnym 
   - **Sprzętowe płynne przewijanie (ANTIC HSCROL)**: Płynny sub-pixelowy fine scroll co 1 zegar koloru z rejestrem `HSCROL` ($D404) oraz 48-bajtową geometrią wierszy (4 kolumny marginesu lewego, 40 kolumn widocznych, 4 kolumny bufora wyprzedzającego).
   - **Bufor kołowy akcji z per-row LMS (Mirror Ring Buffer)**: Bufor akcji 11 wierszy × 96 bajtów ($6000–$641F) z niezależnymi wskaźnikami LMS dla każdego wiersza w Display Liście oraz sprzętowym przesunięciem fine-scroll `HSCROL` ($D404). Zapewnia stabilne 50 FPS bez tearingu i bez konieczności kopiowania całego ekranu VRAM.
 - **Płynność i strumieniowanie świata**:
-  - **Odroczone wypiekanie ekranu (Deferred Screen Baking)**: Wypiekanie nowych kolumn i obiektów (`bake_pending`, `execute_pending_bake`) rozłożone w czasie poza krytycznymi klatkami przesunięcia zgrubnego (coarse scroll), gwarantując stabilne 50/60 FPS bez szarpnięć.
+  - **Wypiekanie ekranu pasami (Deferred Screen Baking)**: Kolejny ekran powstaje w tle pasami po 4 kolumny na klatkę (`bake_pending`, `execute_pending_bake`), od lewej do prawej, zawsze przed kolumnami wsuwanymi na planszę. Dzięki temu zmiana ekranu mieści się w czasie klatki PAL.
   - Płynne wstrzykiwanie kolejnych ekranów zdefiniowanych w labiryncie kolumna po kolumnie.
   - Ogon wygaszający (tail mode) po ostatnim ekranie poziomu i automatyczne przejście do kolejnego labiryntu z nakładką nazwy (`engine/level_name.asm`).
 - **Animacja i fizyka sprajtów PMG (Player/Missile Graphics)**:
