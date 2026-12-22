@@ -70,6 +70,11 @@ def validate_project(project: Project) -> List[str]:
             if len(frame.pixels) != sprite.height:
                 errors.append(f"{f_path}: invalid_frame_data row count (expected {sprite.height}, got {len(frame.pixels)})")
                 
+            if frame.hotspot is not None:
+                x, y = frame.hotspot
+                if not (0 <= x < 8 and 0 <= y < sprite.height):
+                    errors.append(f"{f_path}: invalid_hotspot (must be inside 8x{sprite.height}, got {x}, {y})")
+
             for r_idx, row in enumerate(frame.pixels):
                 if len(row) != 8:
                     errors.append(f"{f_path}.pixels[{r_idx}]: invalid_frame_data row length (expected 8, got {len(row)})")

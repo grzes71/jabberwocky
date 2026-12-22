@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
         
         self.pixel_editor = PixelEditorWidget()
         self.pixel_editor.pixel_changed.connect(self._on_pixel_changed)
+        self.pixel_editor.hotspot_changed.connect(self._on_hotspot_changed)
         
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
@@ -341,7 +342,7 @@ class MainWindow(QMainWindow):
                     if new_height != old_height:
                         adjusted = []
                         for f in spr.frames:
-                            nf = Frame(pixels=list(f.pixels))
+                            nf = Frame(pixels=list(f.pixels), hotspot=self._hotspot_within(f.hotspot, new_height))
                             if new_height > old_height:
                                 nf.pixels.extend(["00000000"] * (new_height - old_height))
                             else:
@@ -426,11 +427,11 @@ class MainWindow(QMainWindow):
         id_str = str(spr.id)
 
         p0_frames = [
-            Frame(pixels=spr.get_layer_pixels(i, layer=0))
+            Frame(pixels=spr.get_layer_pixels(i, layer=0), hotspot=spr.frames[i].hotspot)
             for i in range(len(spr.frames))
         ]
         p1_frames = [
-            Frame(pixels=spr.get_layer_pixels(i, layer=1))
+            Frame(pixels=spr.get_layer_pixels(i, layer=1), hotspot=spr.frames[i].hotspot)
             for i in range(len(spr.frames))
         ]
 
@@ -498,7 +499,9 @@ class MainWindow(QMainWindow):
         if self.current_sprite:
             if self.current_frame_idx >= len(self.current_sprite.frames) or self.current_frame_idx < 0:
                 self.current_frame_idx = 0 if self.current_sprite.frames else -1
-            self.timeline.set_frames(len(self.current_sprite.frames), self.current_frame_idx)
+            frames = self.current_sprite.frames
+            marked = [i for i, frame in enumerate(frames) if frame.hotspot is not None]
+            self.timeline.set_frames(len(frames), self.current_frame_idx, marked)
         else:
             self.timeline.set_frames(0, -1)
             
@@ -671,25 +674,36 @@ class MainWindow(QMainWindow):
         def undo(): f.pixels = list(old_pixels)
         self._execute_cmd("Paste Frame", do, undo, self._refresh_frame)
 
+    @staticmethod
+    def _hotspot_within(hotspot, height: int):
+        """The hot spot, or None when the frame has become too short for it."""
+        return hotspot if hotspot and hotspot[1] < height else None
+
+    def _change_frame(self, description, frame: Frame, pixels, hotspot):
+        """Undoable change of the pixels and the hot spot of one frame."""
+        old_pixels, old_hotspot = frame.pixels, frame.hotspot
+        def do(): frame.pixels, frame.hotspot = list(pixels), hotspot
+        def undo(): frame.pixels, frame.hotspot = old_pixels, old_hotspot
+        self._execute_cmd(description, do, undo, self._refresh_sprite)
+
+    def _on_hotspot_changed(self, hotspot):
+        if not self.current_sprite or self.current_frame_idx < 0: return
+        f = self.current_sprite.frames[self.current_frame_idx]
+        if f.hotspot != hotspot:
+            self._change_frame("Set Hot Spot" if hotspot else "Clear Hot Spot", f, f.pixels, hotspot)
+
     def _on_mirror_h_frame(self, idx):
         if not self.current_sprite or idx < 0 or idx >= len(self.current_sprite.frames): return
-        spr = self.current_sprite
-        f = spr.frames[idx]
-        old_pixels = list(f.pixels)
-        reversed_pixels = [row[::-1] for row in old_pixels]
-        def do(): f.pixels = reversed_pixels
-        def undo(): f.pixels = old_pixels
-        self._execute_cmd("H Mirror Frame", do, undo, self._refresh_frame)
+        f = self.current_sprite.frames[idx]
+        hotspot = f.hotspot and (7 - f.hotspot[0], f.hotspot[1])
+        self._change_frame("H Mirror Frame", f, [row[::-1] for row in f.pixels], hotspot)
 
     def _on_mirror_v_frame(self, idx):
         if not self.current_sprite or idx < 0 or idx >= len(self.current_sprite.frames): return
         spr = self.current_sprite
         f = spr.frames[idx]
-        old_pixels = list(f.pixels)
-        reversed_pixels = list(reversed(old_pixels))
-        def do(): f.pixels = reversed_pixels
-        def undo(): f.pixels = old_pixels
-        self._execute_cmd("V Mirror Frame", do, undo, self._refresh_frame)
+        hotspot = f.hotspot and (f.hotspot[0], spr.height - 1 - f.hotspot[1])
+        self._change_frame("V Mirror Frame", f, f.pixels[::-1], hotspot)
 
     def _on_inverse_frame(self, idx):
         if not self.current_sprite or idx < 0 or idx >= len(self.current_sprite.frames): return
@@ -734,9 +748,11 @@ class MainWindow(QMainWindow):
         elif direction == "down":
             new_pixels = ["00000000"] + old_pixels[:-1]
             
-        def do(): f.pixels = new_pixels
-        def undo(): f.pixels = old_pixels
-        self._execute_cmd(f"Shift {direction}", do, undo, self._refresh_frame)
+        hotspot = f.hotspot
+        if hotspot:
+            dx, dy = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}[direction]
+            hotspot = (max(0, min(7, hotspot[0] + dx)), max(0, min(spr.height - 1, hotspot[1] + dy)))
+        self._change_frame(f"Shift {direction}", f, new_pixels, hotspot)
 
     # ... pixel editing
     def _on_pixel_changed(self, x, y, val):
@@ -815,7 +831,7 @@ class MainWindow(QMainWindow):
             new_frames = []
             for f in spr.frames:
                 new_rows = ["".join('1' if c in ('1', '2', '3') else '0' for c in row) for row in f.pixels]
-                new_frames.append(Frame(pixels=new_rows))
+                new_frames.append(Frame(pixels=new_rows, hotspot=f.hotspot))
         else:
             new_frames = old_frames
 
@@ -844,7 +860,7 @@ class MainWindow(QMainWindow):
         old_frames = copy.deepcopy(spr.frames)
         new_frames = []
         for f in spr.frames:
-            nf = Frame(pixels=list(f.pixels))
+            nf = Frame(pixels=list(f.pixels), hotspot=self._hotspot_within(f.hotspot, new_h))
             if new_h > old_h:
                 nf.pixels.extend(["00000000"] * (new_h - old_h))
             else:
