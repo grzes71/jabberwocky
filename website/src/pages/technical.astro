@@ -126,10 +126,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs text-fantasy-muted">
         <div class="p-5 rounded-lg bg-fantasy-surfaceLight border border-fantasy-border space-y-3">
-          <div class="font-bold text-white font-cinzel text-sm">Player 0: The Dragon</div>
+          <div class="font-bold text-white font-cinzel text-sm">Players 0 and 1: The Dragon</div>
           <p class="leading-relaxed">
-            The dragon sprite uses <strong>Player 0</strong> with single-line resolution ($2000–$27FF). 
-            Animated across 8 precalculated frames, its color is governed by <code class="text-fantasy-gold">COLP0</code> ($D012).
+            The dragon sprite overlaps <strong>Player 0</strong> and <strong>Player 1</strong> with single-line resolution ($2000–$27FF). 
+            Animated across 8 precalculated frames, its colors come from <code class="text-fantasy-gold">COLPM0</code> and <code class="text-fantasy-gold">COLPM1</code> ($D012/$D013), 
+            and <code class="text-fantasy-gold">PRIOR</code> bit 5 adds a third one where they overlap.
           </p>
         </div>
 

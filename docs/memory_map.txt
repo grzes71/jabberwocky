@@ -33,10 +33,10 @@ $02E0 - $02E1          2   RUNAD                vector
 Start - End     Size (B)   Segment / Name       Type
 --------------------------------------------------------------------------------
 $0800 - $080A         11   CODE                 code
-$080B - $1F13       5897   ENGINE               code
-[ FREE SPACE: $1F14 - $27FF (2284 bytes) ]
-$2800 - $3C63       5220   CODE                 code
-[ FREE SPACE: $3C64 - $3FFF (924 bytes) ]
+$080B - $1FCF       6085   ENGINE               code
+[ FREE SPACE: $1FD0 - $27FF (2096 bytes) ]
+$2800 - $3C83       5252   CODE                 code
+[ FREE SPACE: $3C84 - $3FFF (892 bytes) ]
 $4000 - $5B67       7016   VRAM                 data
 [ FREE SPACE: $5B68 - $5BFF (152 bytes) ]
 $5C00 - $5FFF       1024   FONT                 data
@@ -52,8 +52,8 @@ $9A00 - $A155       1878   CMC_PLAYER_ADDR      code
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   36685 bytes
-Total Free RAM:   10419 bytes (22.1% free headroom)
+Total RAM Used:   36905 bytes
+Total Free RAM:   10199 bytes (21.7% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

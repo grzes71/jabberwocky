@@ -10,8 +10,8 @@ import sys
 
 
 def test_compile_sprites_real_jabberwocky(tmp_path: Path) -> None:
-    """Test compiling the actual sprites/jabberwocky.json asset."""
-    input_json = Path("sprites/jabberwocky.json")
+    """Test compiling the actual sprites/jabberwocky-2bit.sprite.json asset."""
+    input_json = Path("sprites/jabberwocky-2bit.sprite.json")
     assert input_json.exists()
 
     out_asm = tmp_path / "dragon_sprite.asm"
@@ -34,7 +34,8 @@ def test_compile_sprites_real_jabberwocky(tmp_path: Path) -> None:
 
     content = out_asm.read_text(encoding="utf-8")
     assert "DRAGON_SPRITE_W     = 8" in content
-    assert "DRAGON_SPRITE_H     = 26" in content
+    source = json.loads(input_json.read_text(encoding="utf-8"))["sprites"][0]
+    assert f"DRAGON_SPRITE_H     = {source['height']}" in content
     assert "DRAGON_FRAME_COUNT  = 8" in content
     assert "dragon_frame_0" in content
     assert "dragon_frame_7" in content

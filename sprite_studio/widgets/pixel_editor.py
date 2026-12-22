@@ -105,9 +105,12 @@ class PaletteBar(QWidget):
 class PixelCanvas(QWidget):
     # Emits (x, y, value)
     pixel_changed = Signal(int, int, str)
-    
+    # Emits (x, y) or None when the hot spot is removed
+    hotspot_changed = Signal(object)
+
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
+        self.hotspot_mode = False
         self.frame: Optional[Frame] = None
         self.onion_frame: Optional[Frame] = None
         self.color_mode = 2
@@ -204,7 +207,37 @@ class PixelCanvas(QWidget):
                     painter.setPen(QPen(QColor(60, 60, 70), 1))
                     painter.drawRect(x * self.zoom, y * self.zoom, self.zoom, self.zoom)
 
+        if self.frame.hotspot is not None:
+            self._draw_hotspot(painter, *self.frame.hotspot)
+
+    def _draw_hotspot(self, painter: QPainter, x: int, y: int):
+        """Mark one pixel with a cross in a frame, visible on dark and bright colors."""
+        left, top, size = x * self.zoom + 1, y * self.zoom + 1, self.zoom - 3
+        if size < 4:
+            painter.fillRect(left, top, 1, 1, QColor(255, 255, 255))
+            return
+        painter.setBrush(Qt.NoBrush)
+        middle = size // 2
+        for color, width in ((QColor(0, 0, 0), 3), (QColor(255, 255, 255), 1)):
+            painter.setPen(QPen(color, width, Qt.SolidLine, Qt.FlatCap))
+            inset = 1
+            painter.drawRect(left + inset, top + inset, size - 2 * inset, size - 2 * inset)
+            painter.drawLine(left + inset, top + middle, left + size - inset, top + middle)
+            painter.drawLine(left + middle, top + inset, left + middle, top + size - inset)
+
+    def _handle_hotspot_click(self, pos, button):
+        x, y = pos.x() // self.zoom, pos.y() // self.zoom
+        if not self.frame or not (0 <= x < 8 and 0 <= y < len(self.frame.pixels)):
+            return
+        if button == Qt.LeftButton:
+            self.hotspot_changed.emit((x, y))
+        elif button == Qt.RightButton:
+            self.hotspot_changed.emit(None)
+
     def mousePressEvent(self, event):
+        if self.hotspot_mode:
+            self._handle_hotspot_click(event.pos(), event.button())
+            return
         self._handle_mouse(event.pos(), event.button())
 
     def mouseMoveEvent(self, event):
@@ -229,6 +262,8 @@ class PixelCanvas(QWidget):
         elif key == Qt.Key_3 and self.color_mode == 4:
             self.active_pen = "3"
             self.parent().palette_bar.set_active_pen("3")
+        elif key == Qt.Key_H:
+            self.parent().btn_hotspot.toggle()
         else:
             super().keyPressEvent(event)
 
@@ -255,7 +290,8 @@ class PixelCanvas(QWidget):
 
 class PixelEditorWidget(QWidget):
     pixel_changed = Signal(int, int, str)
-    
+    hotspot_changed = Signal(object)
+
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.color_mode = 2
@@ -279,12 +315,22 @@ class PixelEditorWidget(QWidget):
         self.combo_layer_view.currentIndexChanged.connect(self._on_layer_view_changed)
         top_bar.addWidget(self.combo_layer_view)
 
+        top_bar.addSpacing(15)
+        self.btn_hotspot = QPushButton("Hot Spot (H)")
+        self.btn_hotspot.setCheckable(True)
+        self.btn_hotspot.setToolTip("Left click marks a pixel of this frame, right click removes the mark")
+        self.btn_hotspot.toggled.connect(self._on_hotspot_mode_toggled)
+        top_bar.addWidget(self.btn_hotspot)
+        self.lbl_hotspot = QLabel()
+        top_bar.addWidget(self.lbl_hotspot)
+
         top_bar.addStretch()
         layout.addLayout(top_bar)
 
         # Canvas
         self.canvas = PixelCanvas(self)
         self.canvas.pixel_changed.connect(self.pixel_changed.emit)
+        self.canvas.hotspot_changed.connect(self.hotspot_changed.emit)
         layout.addWidget(self.canvas)
         
         # Zoom controls
@@ -315,6 +361,9 @@ class PixelEditorWidget(QWidget):
         self.palette_bar.set_palette(color_mode, color1, color2)
         self.combo_layer_view.setEnabled(color_mode == 4)
 
+        hotspot = frame.hotspot if frame else None
+        self.lbl_hotspot.setText(f"x, y: {hotspot[0]}, {hotspot[1]}" if hotspot else "none")
+
         self.canvas.set_data(
             frame=frame,
             onion_frame=onion_frame,
@@ -328,6 +377,11 @@ class PixelEditorWidget(QWidget):
 
     def _on_pen_selected(self, pen_val: str):
         self.canvas.active_pen = pen_val
+        self.btn_hotspot.setChecked(False)
+
+    def _on_hotspot_mode_toggled(self, active: bool):
+        self.canvas.hotspot_mode = active
+        self.canvas.setCursor(Qt.CrossCursor if active else Qt.ArrowCursor)
 
     def _on_layer_view_changed(self, idx: int):
         self.canvas.layer_view = idx

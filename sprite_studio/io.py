@@ -30,7 +30,9 @@ def load_project(path: Path) -> Project:
             for row in pixels:
                 if any(c in ('2', '3') for c in row):
                     has_multi_color_pixels = True
-            frames.append(Frame(pixels=pixels))
+            spot = f_data.get("hotspot")
+            hotspot = (int(spot["x"]), int(spot["y"])) if spot else None
+            frames.append(Frame(pixels=pixels, hotspot=hotspot))
             
         raw_id = s_data.get("id", 1)
         # Preserve int if numeric, otherwise preserve string
@@ -91,9 +93,12 @@ def save_project(path: Path, project: Project) -> bool:
             "frame_duration": sprite.animation.frame_duration,
             "loop": sprite.animation.loop
         }
-        s_dict["frames"] = [
-            {"pixels": frame.pixels} for frame in sprite.frames
-        ]
+        s_dict["frames"] = []
+        for frame in sprite.frames:
+            f_dict: Dict[str, Any] = {"pixels": frame.pixels}
+            if frame.hotspot is not None:
+                f_dict["hotspot"] = {"x": frame.hotspot[0], "y": frame.hotspot[1]}
+            s_dict["frames"].append(f_dict)
         data["sprites"].append(s_dict)
         
     try:

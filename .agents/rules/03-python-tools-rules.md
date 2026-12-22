@@ -17,7 +17,7 @@ trigger: always_on
 - **Makefile wiring:** a tool is only "integrated" once it has an explicit file-target rule in the `Makefile` (sources + script → generated file) and is reachable from `assets`, `data` or `check_memory`.
 
 ## 3. GUI Editors (`labirynt_studio/`, `object_studio/`, `sprite_studio/`)
-- Editors read and write the SSOT directly: `world/project.yaml`, `world/objects.yaml`, `sprites/jabberwocky.json`. Never introduce a second, parallel data format.
+- Editors read and write the SSOT directly: `world/project.yaml`, `world/objects.yaml`, `sprites/jabberwocky-2bit.sprite.json`. Never introduce a second, parallel data format.
 - Keep model / validation / IO logic outside widgets so it stays unit-testable without a window.
 - After changing anything that affects compiled data, run `make all` and `make test`.
 

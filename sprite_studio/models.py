@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Union
+from typing import List, Optional, Tuple, Union
 
 @dataclass
 class Frame:
     pixels: List[str] = field(default_factory=list)
+    hotspot: Optional[Tuple[int, int]] = None  # Marked pixel (x, y), e.g. where the fire starts
 
 @dataclass
 class Animation:
@@ -79,7 +80,8 @@ class Sprite:
                     val = (b1 << 1) | b0
                     combined_row.append(str(val))
                 rows.append("".join(combined_row))
-            combined.append(Frame(pixels=rows))
+            hotspots = [f.hotspot for f in (f0, f1) if f and f.hotspot]
+            combined.append(Frame(pixels=rows, hotspot=hotspots[0] if hotspots else None))
         return combined
 
 @dataclass

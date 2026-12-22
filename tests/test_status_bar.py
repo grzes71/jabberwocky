@@ -339,7 +339,6 @@ def test_dragon_death_fade_and_movement(project_root: Path, labels: Dict[str, in
     mpu.memory[labels["DRAGON_X"]] = 64
     mpu.memory[labels["DEATH_TIMER"]] = 100
     mpu.memory[labels["DEATH_MOVE_TIMER"]] = 6
-    mpu.memory[labels["PAL_ACTION_DRAGON"]] = 0xC6
     mpu.memory[labels["LIVES"]] = 3
 
     # Step through 100 frames of fading
@@ -354,8 +353,8 @@ def test_dragon_death_fade_and_movement(project_root: Path, labels: Dict[str, in
     # At the end of 100 frames of fading:
     # 1. Dragon reached left edge (48)
     assert mpu.memory[labels["DRAGON_X"]] == 48
-    # 2. Luminance reached 0 ($C0)
-    assert mpu.memory[labels["PAL_ACTION_DRAGON"]] == 0xC0
+    # 2. Luminance reached 0 (hue unchanged)
+    assert mpu.memory[labels["PAL_ACTION_DRAGON"]] == labels["DRAGON_COLOR_1"] & 0xF0
     # 3. Transitioned to explosion phase (dragon_dying == 2)
     assert mpu.memory[labels["DRAGON_DYING"]] == 2
     assert mpu.memory[labels["DEATH_TIMER"]] == 24
@@ -379,7 +378,7 @@ def test_dragon_death_fade_and_movement(project_root: Path, labels: Dict[str, in
     # Dragon respawned:
     assert mpu.memory[labels["DRAGON_DYING"]] == 0
     assert mpu.memory[labels["DRAGON_X"]] == 64
-    assert mpu.memory[labels["PAL_ACTION_DRAGON"]] == 0xC6
+    assert mpu.memory[labels["PAL_ACTION_DRAGON"]] == labels["DRAGON_COLOR_1"]
     assert mpu.memory[labels["COUNTER_FULL"]] == 40
 
 

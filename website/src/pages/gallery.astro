@@ -4,6 +4,8 @@ import spritesData from '../data/sprites.json';
 import assetsData from '../data/assets.json';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const pixelColors: Record<string, string> = spritesData.pixel_colors;
 ---
 
 <Layout title="Gallery & Pixel Art — Jabberwocky">
@@ -56,7 +58,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
           <!-- Scaled Pixel Canvas -->
           <div class="relative p-6 rounded-lg bg-fantasy-dark border-2 border-fantasy-gold/50 shadow-fantasy-gold flex items-center justify-center min-h-[260px] min-w-[160px]">
-            <canvas id="sprite-canvas" width="64" height="208" class="image-rendering-pixelated w-32 h-auto"></canvas>
+            <canvas id="sprite-canvas" width="64" height={spritesData.height * 8} class="image-rendering-pixelated w-32 h-auto"></canvas>
           </div>
 
           <!-- Playback Controls -->
@@ -121,7 +123,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                   {frame.pixels.map((row) => (
                     <div class="flex justify-between w-full h-[1px]">
                       {row.split('').map((pixel) => (
-                        <div class={`w-[1px] h-full ${pixel === '1' ? 'bg-fantasy-flame' : 'bg-transparent'}`} />
+                        <div class="w-[1px] h-full" style={`background-color: ${pixelColors[pixel] ?? 'transparent'}`} />
                       ))}
                     </div>
                   ))}
@@ -133,9 +135,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <div class="p-4 rounded-lg bg-fantasy-surfaceLight border border-fantasy-border space-y-2 text-xs text-fantasy-muted">
             <div class="text-fantasy-gold font-bold font-cinzel">PMG Specification:</div>
             <p>
-              The Jabberwock sprite is 8 pixels wide and 26 scanlines tall, occupying 26 contiguous bytes in 
-              Player 0 RAM buffer at <code class="text-fantasy-gold">$2000–$27FF</code>. 
-              The player hardware position register <code class="text-fantasy-gold">HPOSP0</code> ($D000) controls horizontal placement, 
+              The Jabberwock sprite is {spritesData.width} pixels wide and {spritesData.height} scanlines tall. Two overlapping
+              players give it three colors: each has its own color, and GTIA shows the OR of both where they overlap. The PMG buffers live at <code class="text-fantasy-gold">$2000–$27FF</code>. 
+              The position registers <code class="text-fantasy-gold">HPOSP0</code> and <code class="text-fantasy-gold">HPOSP1</code> ($D000/$D001) control horizontal placement, 
               while the vertical raster coordinates are drawn into the PMG memory bank during vertical blanking.
             </p>
           </div>
@@ -282,14 +284,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       }
     });
 
-    // Draw on canvas: 8 cols x 26 rows, each pixel 8x8 on 64x208 canvas
+    // Draw on canvas: 8 columns, each pixel 8x8
     ctx.fillStyle = '#070a08';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#ff7700'; // Dragon flame orange
     f.pixels.forEach((row, y) => {
       for (let x = 0; x < 8; x++) {
-        if (row[x] === '1') {
+        const color = spritesData.pixel_colors[row[x]];
+        if (color) {
+          ctx.fillStyle = color;
           ctx.fillRect(x * 8, y * 8, 8, 8);
         }
       }

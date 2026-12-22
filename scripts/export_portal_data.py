@@ -45,8 +45,9 @@ from labirynt_studio.io.project_io import load_project_from_yaml
 from labirynt_studio.io.objects_loader import ObjectsLibrary
 from labirynt_studio.model.packing import unpack_xy, SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
 from scripts.labirynt_builder import bake_screen_vram, bake_screen_blocking
-from scripts.compile_sprites import load_sprite_json
+from scripts.compile_sprites import load_sprite_json, player_rows
 from scripts.extract_sap import parse_sap_header
+from sprite_studio.atari_colors import ATARI_PALETTE_RGB, mix_atari_colors
 
 
 # ============================================================================
@@ -186,6 +187,7 @@ class SpriteFrameData(BaseModel):
     index: int
     pixels: List[str]
     row_bytes: List[int]
+    row_bytes2: List[int]
 
 
 class SpriteReport(BaseModel):
@@ -194,6 +196,8 @@ class SpriteReport(BaseModel):
     width: int
     height: int
     color: int
+    color2: int
+    pixel_colors: Dict[str, str]
     frame_duration: int
     total_frames: int
     hardware_mode: str
@@ -476,7 +480,7 @@ def build_game_report(git_info: Dict[str, str]) -> GameReport:
             screen_resolution="160×176 action playfield pixels + 40×8 status bar pixels.",
             scroll_architecture="Mirror ring buffer ($6000–$641F, 11 rows × 96 B) with per-row LMS pointers and hardware HSCROL fine-scrolling for 50 FPS PAL performance.",
             audio_engine="4-channel POKEY audio with relocated Chaos Music Composer (CMC) at $9A00 and interleaved SFX state machine.",
-            sprite_system="Single-line Player-Missile Graphics at $2000–$27FF; 26 scanline dragon sprite with 8 animated frames.",
+            sprite_system="Single-line Player-Missile Graphics at $2000–$27FF; two overlapped players form a 3-color dragon with 8 animated frames.",
         ),
     )
 
@@ -652,22 +656,26 @@ def build_world_and_objects_reports() -> tuple[WorldReport, ObjectsReport]:
 
 
 def build_sprites_report() -> SpriteReport:
-    """Parse sprites/jabberwocky.json."""
-    sprite_path = PROJECT_ROOT / "sprites/jabberwocky.json"
+    """Parse sprites/jabberwocky-2bit.sprite.json."""
+    sprite_path = PROJECT_ROOT / "sprites/jabberwocky-2bit.sprite.json"
     sprite_data = load_sprite_json(sprite_path)
 
     frames: List[SpriteFrameData] = []
     for idx, f in enumerate(sprite_data.frames):
-        row_bytes: List[int] = []
-        for line in f.pixels:
-            row_bytes.append(int(line, 2))
         frames.append(
             SpriteFrameData(
                 index=idx,
                 pixels=list(f.pixels),
-                row_bytes=row_bytes,
+                row_bytes=[int(row, 2) for row in player_rows(f, 0)],
+                row_bytes2=[int(row, 2) for row in player_rows(f, 1)],
             )
         )
+
+    shown = {
+        "1": sprite_data.color,
+        "2": sprite_data.color2,
+        "3": mix_atari_colors(sprite_data.color, sprite_data.color2),
+    }
 
     return SpriteReport(
         id=sprite_data.id,
@@ -675,10 +683,15 @@ def build_sprites_report() -> SpriteReport:
         width=sprite_data.width,
         height=sprite_data.height,
         color=sprite_data.color,
+        color2=sprite_data.color2,
+        pixel_colors={pixel: "#%02x%02x%02x" % ATARI_PALETTE_RGB[color] for pixel, color in shown.items()},
         frame_duration=sprite_data.frame_duration,
         total_frames=len(frames),
-        hardware_mode="Single-line Player-Missile Graphics (PMG), 8 pixels wide, 26 scanlines",
-        color_registers="Player 0 uses COLP0 ($D012) via PCOLR0 ($02C0); 5th-player flame uses COLPF3 ($D019)",
+        hardware_mode=(
+            "Single-line Player-Missile Graphics (PMG), two overlapping players, "
+            f"{sprite_data.width} pixels wide, {sprite_data.height} scanlines"
+        ),
+        color_registers="Players 0 and 1 use COLPM0/COLPM1 ($D012/$D013), their overlap shows the OR of both; 5th-player flame uses COLPF3 ($D019)",
         buffer_address="$2000–$27FF (2 KB boundary aligned)",
         frames=frames,
     )

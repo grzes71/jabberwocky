@@ -94,7 +94,7 @@ dc_shown_coarse         dta 0           ; 1 = that frame was still one column be
 dc_shown_ring           dta 0           ; Ring column offset of that frame
 dc_row                  dta 0           ; Row being pixel-tested
 dc_cell                 dta 0           ; Index of that row in blocking_col6 (or col 7 if not behind)
-dc_scanline             dta 0           ; Player 0 buffer index of the current glyph line
+dc_scanline             dta 0           ; Player buffer index of the current glyph line
 dc_mask_hi              dta 0           ; Sprite pixels over columns 7 (bits 7..4) and 8 (3..0)
 dc_mask_lo              dta 0           ; Sprite pixels over column 9 (bits 7..4)
 
@@ -1031,12 +1031,12 @@ fc_energy_cnt           dta 0
 
 ; ==============================================================================
 ; check_dragon_blocking_collision
-; Pixel-exact test of the dragon (Player 0 buffer) against blocking tiles.
-; Player 0 (color clocks 64..71) lies over VRAM columns 7..9: column c covers color
+; Pixel-exact test of the dragon (Player 0 and 1 buffers) against blocking tiles.
+; Both players (color clocks 64..71) lie over VRAM columns 7..9: column c covers color
 ; clocks 32 + 4*c + HSCROL .. +3, so column 7 is reached only when HSCROL > 0.
 ; For every row under the dragon holding a blocking cell, both scanlines of each glyph
 ; line are merged, split into one 4-pixel mask per column and ANDed with the glyphs.
-; The VBI has already committed the next scroll position, while Player 0 and dragon_p0pf
+; The VBI has already committed the next scroll position, while the players and dragon_p0pf
 ; still belong to the frame just shown, so the test uses the dc_shown_* position.
 ; Returns:
 ;   Carry SET (SEC)   = visible pixel of a blocking tile under the dragon
@@ -1111,7 +1111,7 @@ fc_energy_cnt           dta 0
     sta PTR_GLYPH9
     sty PTR_GLYPH9+1
 
-    ; Player 0 buffer index of the row's first scanline
+    ; Player buffer index of the row's first scanline
     lda dc_row
     asl
     asl
@@ -1126,6 +1126,8 @@ fc_energy_cnt           dta 0
     ldx dc_scanline
     lda P0_ADDR,x
     ora P0_ADDR+1,x
+    ora P1_ADDR,x
+    ora P1_ADDR+1,x
     beq @next_line
 
     ; Align sprite pixels to columns: (shape:00) >> (4 - HSCROL) gives

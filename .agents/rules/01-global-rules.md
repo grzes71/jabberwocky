@@ -16,7 +16,7 @@ trigger: always_on
 - **Single Source of Truth (SSOT)** — do **not** modify without explicit user permission:
   - `world/project.yaml`, `world/objects.yaml`, `world/colors.yaml`
   - `chars/animated.json`, `chars/rotated.json`
-  - `sprites/jabberwocky.json`
+  - `sprites/*.json`
   - `texts/*.txt`, `fonts/*.fnt`, `music/music.sap`
   - Exception: Python tools in `scripts/` may be edited freely; SSOT files change only when the user requests the content change (or when the matching editor — `labirynt_studio`, `object_studio`, `sprite_studio` — writes them).
 - **Never edit build artifacts:** `gen/`, `jabberwocky.xex`, `docs/memory_map.txt`, `docs/memory_map.json`. Regenerate them through `make assets` / `make data` / `make all` / `make check_memory`.

@@ -102,12 +102,13 @@ class TimelineWidget(QWidget):
         if source_row != target_row and source_row >= 0 and target_row >= 0:
             self.reorder_requested.emit(source_row, target_row)
 
-    def set_frames(self, frame_count, active_idx):
+    def set_frames(self, frame_count, active_idx, hotspot_frames=()):
+        """List the frames; those with a hot spot (indices in `hotspot_frames`) get a mark."""
         self.list_widget.blockSignals(True)
         self.list_widget.clear()
         
         for i in range(frame_count):
-            item = QListWidgetItem(f"Frame {i}")
+            item = QListWidgetItem(f"Frame {i} ⌖" if i in hotspot_frames else f"Frame {i}")
             self.list_widget.addItem(item)
             
         if 0 <= active_idx < frame_count:
