@@ -4,6 +4,8 @@ import spritesData from '../data/sprites.json';
 import assetsData from '../data/assets.json';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const pixelColors: Record<string, string> = spritesData.pixel_colors;
 ---
 
 <Layout title="Gallery & Pixel Art — Jabberwocky">
@@ -121,7 +123,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                   {frame.pixels.map((row) => (
                     <div class="flex justify-between w-full h-[1px]">
                       {row.split('').map((pixel) => (
-                        <div class="w-[1px] h-full" style={`background-color: ${spritesData.pixel_colors[pixel] ?? 'transparent'}`} />
+                        <div class="w-[1px] h-full" style={`background-color: ${pixelColors[pixel] ?? 'transparent'}`} />
                       ))}
                     </div>
                   ))}

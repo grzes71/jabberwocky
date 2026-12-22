@@ -20,7 +20,7 @@
 - **Weryfikacja**:
   - `make all`: pomyślna asemblacja `jabberwocky.xex` (36 959 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
   - Pełny zestaw testów: 407/407 zakończone sukcesem.
-  - `astro build`: portal buduje się poprawnie.
+  - `astro check` i `astro build`: bez błędów.
   - Emulator atari800 (PAL, XL): lot, zianie ogniem, kraksa i odrodzenie działają, a kolory na ekranie to `$54`, `$58` i `$5C`.
 
 
