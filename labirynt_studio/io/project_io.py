@@ -6,7 +6,7 @@ from typing import Optional, Union, Dict, Any, Tuple
 import yaml
 
 from ..model.models import Project, ProjectResources, Screen, ObjectInstance, Labyrinth
-from ..model.packing import pack_xy, unpack_xy
+from ..model.packing import unpack_xy
 
 
 def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], Optional[str]]:

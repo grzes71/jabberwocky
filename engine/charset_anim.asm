@@ -231,7 +231,7 @@
     adc animated_char_data_hi,x
     sta PTR_SRC+1
 
-    ; Set PTR_DST to destination charset address ($7400 + ID * 8)
+    ; Set PTR_DST to destination charset address (GAME_FONT_ADDR + ID * 8)
     lda animated_char_dest_lo,x
     sta PTR_DST
     lda animated_char_dest_hi,x

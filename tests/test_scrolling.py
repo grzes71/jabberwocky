@@ -75,7 +75,6 @@ def test_scrolling_symbols_exist(labels: Dict[str, int]):
         "INIT_LEVEL_SCREENS",
         "SETUP_INCOMING_SCREEN_PTR",
         "UPDATE_WORLD_SCROLLING",
-        "SHIFT_VRAM_LEFT",
         "SCROLL_PLAYFIELD_STEP",
         "ADVANCE_TO_NEXT_LEVEL",
         "REASON_SUCCESS",
@@ -89,9 +88,7 @@ def test_scrolling_symbols_exist(labels: Dict[str, int]):
         "HSCROL_FINE",
         "HSCROL_NEXT",
         "INCOMING_SCREEN_PTR",
-        "GAME_ACTION_VRAM_B",
-        "ACTIVE_VRAM_BUF",
-        "VRAM_SWAP_PENDING",
+        "RING_LMS_PENDING",
         "VBLANK_GAME",
         "DLIST_GAME_ACTION_LMS",
         "BAKE_PENDING",
@@ -105,16 +102,12 @@ def test_scrolling_symbols_exist(labels: Dict[str, int]):
         assert sym in labels, f"Expected symbol {sym} not found in label table"
 
 
-def test_shift_vram_left_emulation(project_root: Path, labels: Dict[str, int]):
-    """Verify that shift_vram_left is a safe no-op stub and test update_ring_dlist_lms."""
+def test_update_ring_dlist_lms_emulation(project_root: Path, labels: Dict[str, int]):
+    """Verify that update_ring_dlist_lms updates all 11 LMS pointers in the Display List."""
     xex_path = project_root / "jabberwocky.xex"
     mpu = MPU()
     load_xex(xex_path, mpu.memory)
 
-    # 1. SHIFT_VRAM_LEFT must return cleanly without corrupting memory or looping
-    run_subroutine(mpu, labels["SHIFT_VRAM_LEFT"])
-
-    # 2. Test update_ring_dlist_lms updates all 11 LMS pointers in Display List
     action_vram = labels["GAME_ACTION_VRAM"]
     stride = labels.get("ACTION_ROW_STRIDE", 96)
     dlist_lms = labels["DLIST_GAME_ACTION_LMS"]
@@ -219,7 +212,7 @@ def test_scroll_playfield_step_streams_column(project_root: Path, labels: Dict[s
         assert actual_mir == expected_char, f"Row {r} mirror write_col: expected {expected_char}, got {actual_mir}"
 
     assert mpu.memory[labels["RING_LMS_PENDING"]] == 1
-    assert mpu.memory[labels["VRAM_SWAP_PENDING"]] == 1
+    assert mpu.memory[labels["RING_LMS_PENDING"]] == 1
 
     # Check that dragon blocking columns shifted: col 8 gets col 5, col 9 gets col 6 of Screen 0
     col8_base = labels["BLOCKING_COL8"]
@@ -259,7 +252,7 @@ def test_update_world_scrolling_fine_scroll(project_root: Path, labels: Dict[str
     assert mpu.memory[labels["HSCROL_NEXT"]] == 3
     assert mpu.memory[labels["INCOMING_COL_IDX"]] == 5  # Coarse step advanced col idx from 4 to 5
     assert mpu.memory[labels["RING_LMS_PENDING"]] == 1
-    assert mpu.memory[labels["VRAM_SWAP_PENDING"]] == 1
+    assert mpu.memory[labels["RING_LMS_PENDING"]] == 1
 
 
 def test_vblank_game_commits_hscrol_and_lms_swap(project_root: Path, labels: Dict[str, int]):
@@ -280,13 +273,13 @@ def test_vblank_game_commits_hscrol_and_lms_swap(project_root: Path, labels: Dic
     mpu.memory[labels["HSCROL_NEXT"]] = 3
     mpu.memory[labels["RING_COL_OFFSET"]] = 5
     mpu.memory[labels["RING_LMS_PENDING"]] = 1
-    mpu.memory[labels["VRAM_SWAP_PENDING"]] = 1
+    mpu.memory[labels["RING_LMS_PENDING"]] = 1
 
     run_subroutine(mpu, labels["VBLANK_GAME"])
 
     assert mpu.memory[labels["HSCROL_FINE"]] == 3
     assert mpu.memory[labels["RING_LMS_PENDING"]] == 0
-    assert mpu.memory[labels["VRAM_SWAP_PENDING"]] == 0
+    assert mpu.memory[labels["RING_LMS_PENDING"]] == 0
 
     # Verify all 11 LMS pointers in dlist_game_action_lms were updated with ring_col_offset=5
     action_vram = labels["GAME_ACTION_VRAM"]

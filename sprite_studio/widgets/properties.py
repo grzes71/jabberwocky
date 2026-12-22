@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from typing import Optional, Union
 from PySide6.QtWidgets import (
-    QWidget, QFormLayout, QLineEdit, QSpinBox, QCheckBox, QPushButton, QComboBox, QLabel, QHBoxLayout
+    QWidget, QFormLayout, QLineEdit, QSpinBox, QCheckBox, QPushButton, QComboBox, QLabel
 )
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QColor
 
 from sprite_studio.models import Sprite
 from sprite_studio.palette import AtariColorDialog, get_atari_rgb, mix_atari_colors

@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from typing import Tuple, List
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QPushButton, QLabel, QWidget
+    QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QWidget
 )
 from PySide6.QtGui import QColor, QPainter, QPen, QMouseEvent
 from PySide6.QtCore import Qt, Signal

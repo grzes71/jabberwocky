@@ -246,7 +246,7 @@ def test_abi_register_preservation_and_exact_stack_depth(clean_mpu: MPU, music_l
     mpu.a = 1
     mpu.x = 0x11
     mpu.y = 0x22
-    min_sp_cache = step_with_sp_tracking(mpu, music_labels["MUSIC_PLAYSONG"])
+    step_with_sp_tracking(mpu, music_labels["MUSIC_PLAYSONG"])
     assert mpu.a == 1
     assert mpu.x == 0x11
     assert mpu.y == 0x22
@@ -325,8 +325,8 @@ def test_gameplay_sfx_and_music_coexistence(clean_mpu: MPU, labels: Dict[str, in
     # Assert that CH1 and CH2 registers were NOT modified or silenced
     assert mpu.memory[0xD201] == cmc_audc1, f"AUDC1 changed when fire_state==0: was ${cmc_audc1:02X}, got ${mpu.memory[0xD201]:02X}"
     assert mpu.memory[0xD203] == cmc_audc2, f"AUDC2 changed when fire_state==0: was ${cmc_audc2:02X}, got ${mpu.memory[0xD203]:02X}"
-    assert mpu.memory[0xD200] == cmc_audf1, f"AUDF1 changed when fire_state==0"
-    assert mpu.memory[0xD202] == cmc_audf2, f"AUDF2 changed when fire_state==0"
+    assert mpu.memory[0xD200] == cmc_audf1, "AUDF1 changed when fire_state==0"
+    assert mpu.memory[0xD202] == cmc_audf2, "AUDF2 changed when fire_state==0"
 
     # 3. Gameplay WITH fire (fire_state == 1)
     mpu.memory[labels["FIRE_STATE"]] = 1

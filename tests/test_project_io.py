@@ -1,5 +1,3 @@
-import pytest
-from pathlib import Path
 from labirynt_studio.model.models import Project, ProjectResources, Screen, ObjectInstance, Labyrinth
 from labirynt_studio.io.project_io import save_project_to_yaml, load_project_from_yaml
 

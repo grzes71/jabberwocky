@@ -109,7 +109,7 @@ Główna pętla gry działa w sposób deterministyczny w oparciu o synchronizacj
 jabberwocky/
 ├── main.asm                 # Główny punkt wejścia, wektory RUNAD, pętla i Display Listy
 ├── hardware.asm             # Adresy rejestrów ANTIC, GTIA, POKEY, PIA i OS
-├── zeropage.asm             # Alokacja zmiennych strony zerowej ($80-$89)
+├── zeropage.asm             # Alokacja zmiennych strony zerowej ($80-$8F)
 ├── Makefile                 # Reguły budowania, weryfikacji i uruchamiania
 ├── requirements.txt         # Zależności narzędzi w Pythonie
 │
@@ -152,8 +152,7 @@ jabberwocky/
 │   ├── gen_animated_charset.py # Generator tablic animacji zestawu znaków
 │   ├── gen_rotated_charset.py  # Generator wariantów obróconych znaków
 │   ├── generate_memory_map.py  # Analizator symboli MADS i walidator pamięci
-│   ├── release_helper.py    # Narzędzie CI/CD: semver, changelog i automatyzacja wydań
-│   └── remove_non_blocking_objects.py # Narzędzie optymalizacji obiektów tła w project.yaml
+│   └── release_helper.py    # Narzędzie CI/CD: semver, changelog i automatyzacja wydań
 │
 ├── sprites/                 # Źródłowe definicje sprajtów (JSON)
 ├── fonts/                   # Zestawy czcionek Atari (1024 bajty)
@@ -339,7 +338,7 @@ Skrypt `scripts/release_helper.py` automatyzuje proces wersjonowania i wydań w 
 
 Projekt zachowuje pełną izolację pamięci OS oraz precyzyjną alokację buforów. Poniżej tylko najważniejsze granice — pełna, zawsze aktualna mapa generowana jest po każdej kompilacji:
 
-- **Zero Page:** `$80` – `$89` zajęte przez zmienne użytkownika (`PTR_SRC`, `PTR_DST`, `ZP_TMP`, `PTR_BLK`, `PTR_COLL`); `$8A` – `$FF` wolne. Strona systemowa `$00` – `$7F` pozostaje nietykalna.
+- **Zero Page:** `$80` – `$8F` zajęte przez zmienne użytkownika (`PTR_SRC`, `PTR_DST`, `ZP_TMP`, `PTR_BLK`, `PTR_COLL` oraz używane tylko w VBI `PTR_GLYPH7`–`PTR_GLYPH9`); `$90` – `$FF` wolne. Strona systemowa `$00` – `$7F` pozostaje nietykalna.
 - **RAM użytkownika:** `$0800` – `$BFFF` (kod silnika, VRAM, czcionki, Display Listy, dane świata, muzyka CMC, bufory tekstowe).
 - **OS ROM i rejestry I/O:** `$C000` – `$DFFF` — **naruszenie zabronione**; BASIC ROM jest wyłączany przez `PORTB` (bit 1), co udostępnia `$A000` – `$BFFF`.
 - **Zarezerwowane w czasie działania (tylko equaty, bez `org`):** PMG `$2000` – `$27FF`, bufor kołowy akcji `$6000` – `$641F`, pasek statusu `$6420` – `$646F` — nie umieszczaj tam nowych segmentów, nawet jeśli walidator zgłasza w tych obszarach wolne miejsce.
@@ -358,8 +357,8 @@ Projekt posiada rozbudowany zestaw testów automatycznych (aktualną liczbę zwr
 - Testy emulacyjne 6502 (py65) weryfikujące:
   - Przejścia scen (`scenes/intro.asm`, `scenes/title.asm`, `scenes/game.asm`, `scenes/gameover.asm`, `scenes/top_scores.asm`), w tym natychmiastowe wygaszanie po FIRE oraz 2-sekundowy limit czasu na ekranie Intro.
   - Sprzętowe płynne przewijanie ekranu (`HSCROL` $D404, cykl `3 -> 2 -> 1 -> 0 -> 3`) z buforem kołowym akcji (Mirror Ring Buffer `$6000–$641F`), wskaźnikami per-row LMS i synchronizacją VBLANK.
-  - Odroczone wypiekanie ekranu (`deferred screen baking`) zapobiegające spadkom klatek podczas przewijania.
-  - Przesuwanie bufora VRAM i wstrzykiwanie kolumn ze strumienia świata.
+  - Czas każdej klatki przelotu względem budżetu PAL oraz zgodność kolumn wsuwanych na planszę z danymi świata (`tests/test_smooth_scrolling.py`).
+  - Niewidoczną przebudowę poziomu po kraksie i zgodność danych portalu z silnikiem (`tests/test_level_rebuild.py`).
   - Wyliczanie czasu energii smoka, ubytek energii, zapobieganie natychmiastowej śmierci po respawnie oraz restart poziomu.
   - Detekcję kolizji smoka z przeszkodami oraz całe przeloty porównywane z modelem pikselowym GTIA (`tests/flight_sim.py`).
   - Niszczenie przeszkód przez ogień smoka (`check_flame_object_collision`) i dynamiczną aktualizację kafli VRAM.

@@ -1,12 +1,11 @@
 """Silnik renderowania grafiki Atari ANTIC Mode 4 dla kafelków, obiektów i ekranów."""
 
-from typing import Optional, Dict
-from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QPen
-from PySide6.QtCore import Qt, QRect
+from PySide6.QtGui import QImage, QPixmap, QColor
+from PySide6.QtCore import Qt
 
 from .charset import Charset
 from .palette import AtariPalette
-from ..model.models import ObjectDefinition, Screen, ObjectInstance
+from ..model.models import ObjectDefinition, Screen
 from ..io.objects_loader import ObjectsLibrary
 
 # Standardowa geometria ekranu Atari (40x11 znaków w trybie ANTIC 4/5)

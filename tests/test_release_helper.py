@@ -1,8 +1,6 @@
-import pytest
 from scripts.release_helper import (
     parse_commit_message,
     determine_bump_type,
-    parse_semver,
     compute_next_version,
     generate_changelog,
     process_github_pr_event,

@@ -111,9 +111,6 @@ fc_cur_vram_x           dta 0
 
 fc_erase_r              dta 0
 fc_erase_c              dta 0
-fc_sec_idx              dta 0
-fc_tile_offset          dta 0
-fc_base_ptr             dta a(0)
 fc_buf_vram             dta a(0)
 fc_buf_blk              dta a(0)
 fc_cur_obj_flags        dta 0
@@ -983,10 +980,6 @@ fc_energy_cnt           dta 0
 @done
     rts
 .endp
-
-; Compatibility equates
-init_blocking_vram          = init_blocking_cols
-shift_blocking_vram_left    = shift_blocking_cols
 
 ; ==============================================================================
 ; calc_dragon_rows
@@ -2022,13 +2015,6 @@ increase_energy_80
     lda #80
     jmp increase_energy_n
 
-increase_energy_100
-    lda #100
-    jmp increase_energy_n
-
-increase_energy_25 = increase_energy_100
-increase_energy_5  = increase_energy_10
-
 ; ==============================================================================
 ; add_life_1
 ; Increases remaining dragon lives by 1 (capped at 99)
@@ -2060,19 +2046,3 @@ increase_energy_5  = increase_energy_10
 @done
     rts
 .endp
-
-check_dragon_item_collision = check_dragon_secret_collision
-restore_all_collectibles   = restore_all_secrets
-
-; ==============================================================================
-; restore_all_secrets
-; Restores all secret objects back into screens_vram and screens_blocking
-; from secret_objs_backup tables on new game init.
-; Clobbers: A, X, Y, PTR_SRC, PTR_DST, PTR_BLK, ZP_TMP
-; ==============================================================================
-.proc restore_all_secrets
-    rts
-.endp
-
-
-

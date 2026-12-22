@@ -3,7 +3,7 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 from object_studio.models import Project, ObjectDefinition
-from object_studio.widgets.object_list_widget import ObjectListWidget, ORDER_CODE_OPTION, ORDER_ID_OPTION
+from object_studio.widgets.object_list_widget import ObjectListWidget, ORDER_CODE_OPTION
 
 
 @pytest.fixture(scope="session")

@@ -23,29 +23,29 @@
   {
     "name": "ENGINE",
     "start_address": "$080B",
-    "end_address": "$1F23",
-    "size": 5913,
+    "end_address": "$1F13",
+    "size": 5897,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$1F24",
+    "start_address": "$1F14",
     "end_address": "$27FF",
-    "size": 2268,
+    "size": 2284,
     "type": "free"
   },
   {
     "name": "CODE",
     "start_address": "$2800",
-    "end_address": "$3C62",
-    "size": 5219,
+    "end_address": "$3C63",
+    "size": 5220,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$3C63",
+    "start_address": "$3C64",
     "end_address": "$3FFF",
-    "size": 925,
+    "size": 924,
     "type": "free"
   },
   {

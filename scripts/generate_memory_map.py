@@ -745,7 +745,7 @@ def main() -> int:
     with out_text_path.open("w", encoding="utf-8") as f:
         f.write(text_content)
 
-    print(f"Memory map successfully generated:")
+    print("Memory map successfully generated:")
     print(f"  - Text summary: {out_text_path}")
     print(f"  - JSON data:    {out_json_path}")
     return 0

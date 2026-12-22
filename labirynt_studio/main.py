@@ -4,7 +4,6 @@ import sys
 import argparse
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QMessageBox
-from PySide6.QtGui import QFont
 
 from .ui.main_window import MainWindow
 from .ui.resource_dialog import ResourceDialog

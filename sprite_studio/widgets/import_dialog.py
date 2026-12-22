@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import List, Optional
 
 from PIL import Image
-from PySide6.QtCore import Qt, Signal, QRect, QRectF, QPointF
-from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QImage, QPixmap
+from PySide6.QtCore import Qt, QRectF, QPointF
+from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QImage
 from PySide6.QtWidgets import (
     QDialog,
     QWidget,
@@ -19,8 +19,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QGroupBox,
     QSplitter,
-    QListWidget,
-    QListWidgetItem,
     QMessageBox,
     QCheckBox,
 )
@@ -33,7 +31,6 @@ from sprite_studio.image_import import (
     compute_slice_ranges,
     detect_image_color_mode,
     convert_frame_to_pixels,
-    ImageImportError,
 )
 
 

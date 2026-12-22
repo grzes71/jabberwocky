@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from typing import List, Optional
-from ..model.models import Project, Screen, ObjectInstance
+from ..model.models import Project, Screen
 from ..model.packing import SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS, GRID_STEP_X, GRID_STEP_Y
 from ..io.objects_loader import ObjectsLibrary
 

@@ -132,7 +132,7 @@ game_init
     ; Calculate initial ANIM_SPEED = BASE_HOVER_SPEED + (0 / 4)
     jsr update_anim_speed
 
-    ; Use default text font ($7000)
+    ; Use default text font (FONT_ADDR)
     lda #>FONT_ADDR
     sta CHBASE
     sta CHBAS
@@ -181,22 +181,19 @@ game_init
     ; Initialize flame collision state (clears destroyed bitmasks)
     jsr init_flame_collision
 
-    ; Restore all secret / collectible objects in world data (new game run)
-    jsr restore_all_secrets
-
     ; Initialize world level & screens streaming (starts with level 0)
     lda #0
     sta current_level_idx
     jsr init_level_screens
 
-    ; Clear status bar row 0 ($6200-$6227) with 0 (normal space)
+    ; Clear status bar row 0 with 0 (normal space)
     lda #0
     ldx #39
 @   sta GAME_STATUS_VRAM,x
     dex
     bpl @-
 
-    ; Clear status bar row 1 ($6228-$624F) with $80 (inverse space)
+    ; Clear status bar row 1 with $80 (inverse space)
     lda #$80
     ldx #39
 @   sta GAME_STATUS_VRAM+40,x
@@ -1312,7 +1309,6 @@ vblank_game
     jsr update_ring_dlist_lms
     lda #0
     sta ring_lms_pending
-    sta vram_swap_pending       ; Cleared for backwards compatibility with tests
 @no_ring_lms_update
 
     ; Restore Player registers at start of frame
@@ -1362,7 +1358,7 @@ vblank_game
 
 @skip_gameplay_vbl
 
-    ; Update animated and rotated characters in GAME_FONT_ADDR ($7400)
+    ; Update animated and rotated characters in GAME_FONT_ADDR
     jsr animate_charset
     jsr update_animated_charset
 
@@ -1585,8 +1581,6 @@ update_energy_bar
 @done
     rts
 .endp
-
-check_dragon_pf3_collision = check_dragon_collisions
 
 ; ==============================================================================
 ; increase_energy_bar
@@ -1976,6 +1970,9 @@ respawn_dragon
     lda #DRAGON_COLOR
     sta pal_action_dragon
 
+    ; Rebuilding the playfield takes several TV frames: hide it until the level name shows
+    jsr blank_display
+
     ; Restart current level from the very beginning (screen 0, hscrol_fine=3, reset buffers)
     jsr init_level_screens
 
@@ -2293,6 +2290,20 @@ calc_energy_frames
 .endp
 
 ; ==============================================================================
+; BLANK_DISPLAY — Black screen: playfield, player and missile DMA off. VBLANK keeps running.
+; show_level_name_screen turns the display on again.
+; Clobbers: A
+; ==============================================================================
+.proc blank_display
+    lda #0
+    sta SDMCTL
+    sta DMACTL
+    sta COLOR4
+    sta COLBK
+    jmp disable_pmg
+.endp
+
+; ==============================================================================
 ; LOAD_WORLD_SCREEN — Loads 440-byte screen buffer into visible cols 4..43 of GAME_ACTION_VRAM (48-byte rows)
 ; Input: cur_left_vram_ptr points to active 440-byte VRAM staging buffer
 ; Clobbers: A, X, Y, PTR_SRC ($80/$81), PTR_DST ($82/$83)
@@ -2357,10 +2368,6 @@ load_world_screen
     bne @lws_row_loop
     rts
 
-; Compatibility aliases
-update_time_bar     = update_energy_bar
-calc_stage_frames   = calc_energy_frames
-
 ; ==============================================================================
 ; WORLD STREAMING & PLAYFIELD SCROLLING SUBROUTINES (ANTIC HSCROL)
 ; ==============================================================================
@@ -2372,8 +2379,6 @@ init_level_screens
     sta level_tail_cols
     sta scroll_accum_lo
     sta scroll_accum_hi
-    sta active_vram_buf
-    sta vram_swap_pending
     sta bake_pending
     sta ring_col_offset
     sta ring_lms_pending
@@ -2684,10 +2689,6 @@ update_world_scrolling
     sta hscrol_next
     rts
 
-shift_vram_left
-    ; Kept for backwards compatibility with tests (no-op in mirror ring buffer)
-    rts
-
 scroll_playfield_step
     ; 1. Shift blocking columns for dragon collision
     jsr shift_blocking_cols
@@ -2724,7 +2725,6 @@ scroll_playfield_step
 @stream_col_done
     lda #1
     sta ring_lms_pending
-    sta vram_swap_pending       ; For backwards compatibility with test assertions
 
     lda level_tail_cols
     beq @chk_screen_advance
@@ -3014,6 +3014,8 @@ advance_to_next_level
     ; Reset destroyed objects so reusable screens start fresh in the new level
     jsr init_flame_collision
 
+    ; Rebuilding the playfield takes several TV frames: hide it until the level name shows
+    jsr blank_display
     jsr init_level_screens
 
     jsr show_level_name_screen
@@ -3030,9 +3032,6 @@ scroll_accum_hi     dta 0           ; 16-bit scroll sub-pixel accumulator (high 
 hscrol_fine         dta 3           ; Fine horizontal scroll value (0..3 color clocks) for HSCROL ($D404)
 hscrol_next         dta 3           ; Next frame staged fine scroll value (committed at VBLANK)
 incoming_screen_ptr dta a(0)        ; 16-bit pointer to currently streaming screen's VRAM buffer
-active_vram_buf     dta 0           ; Retained for backwards compatibility
-vram_swap_pending   dta 0           ; Flag set by coarse scroll to request buffer swap at next VBLANK
-vram_hi_tbl         dta >GAME_ACTION_VRAM, >GAME_ACTION_VRAM
 
 ring_col_offset     dta 0           ; Ring buffer horizontal column offset (0..47)
 ring_write_col      dta 0           ; Target write column in ring buffer (0..47)
@@ -3126,12 +3125,10 @@ pal_action_p3       dta $1A         ; COLPM3: Gracz 3 - jasnożółty
 
 ; --- Top Status Bar Palette (dli_game_top, normal text) ---
 pal_top_bar         dta $02, $04, $06, $08, $08, $06, $04, $02 ; COLPF1: Pasek energii smoka (color bar gradient 8 scanlines)
-pal_top_text        dta $0A         ; COLPF1: Domyślny kolor tekstu (legacy)
 pal_top_bk          dta $70         ; COLPF2: Tło górnej linii - niebieski
 
 ; --- Bottom Status Bar Palette (dli_game_bottom, normal text) ---
 pal_bottom_bar      dta $06, $08, $0a, $0c, $0c, $0a, $08, $06 ; COLPF1: Dolny pasek (color bar gradient 8 scanlines)
-pal_bottom_text     dta $0A         ; COLPF1: Domyślny kolor tekstu (legacy)
 pal_bottom_bk       dta $30         ; COLPF2: Tło dolnej linii - fioletowy
 
 ; --- Bottom Status Bar Sprite Overlay Configuration ---
@@ -3160,8 +3157,6 @@ COUNTER_EIGHT       dta 83          ; Current animation character code at end of
 GAME_OVER_REASON    dta 0           ; Reason game ended
 energy_acc_lo       dta 0           ; 16-bit Bresenham energy accumulator low
 energy_acc_hi       dta 0           ; 16-bit Bresenham energy accumulator high
-time_acc_lo         = energy_acc_lo ; Compatibility alias
-time_acc_hi         = energy_acc_hi ; Compatibility alias
 
 ; --- Dragon Energy Configuration (upgradeable during gameplay) ---
 DRAGON_INITIAL_ENERGY_SEC = 30      ; Initial dragon flight energy duration in seconds (~30s)
@@ -3170,8 +3165,6 @@ dragon_energy_sec   dta DRAGON_INITIAL_ENERGY_SEC ; Current energy capacity in s
 ; Frame duration for dragon energy depletion (computed at runtime by calc_energy_frames)
 energy_frames_lo    dta <1500
 energy_frames_hi    dta >1500
-stage_frames_lo     = energy_frames_lo ; Compatibility alias
-stage_frames_hi     = energy_frames_hi ; Compatibility alias
 
 ; --- Game Status & Score Variables ---
 LEVEL               dta 1           ; Current level (1 byte, 1..255)
@@ -3187,7 +3180,6 @@ lives_blink_state   dta 0           ; 0 = visible ('1'), 1 = blanked (' ')
 ; Game Over Reason Constants
 REASON_NONE         = 0
 REASON_ENERGY_EMPTY = 1             ; Energia smoka wyczerpana
-REASON_TIME_UP      = 1             ; Compatibility alias
 REASON_LIVES_OUT    = 2             ; Skończyły się życia
 REASON_PLAYER_QUIT  = 3             ; Gracz zakończył grę (START)
 REASON_SUCCESS      = 4             ; Sukces - ukończone wszystkie poziomy

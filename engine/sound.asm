@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; ENGINE/SOUND.ASM — Sound Effects & POKEY Audio Tables
 ; Target: Atari 800XL / 65XE
-; Placed in high RAM (after WORLD_DATA / CHARSET_ANIM) to preserve CODE space.
+; Placed in low RAM (LOW_CODE_ADDR segment) to preserve CODE space.
 ; ==============================================================================
 
 ; --- Explosion Sound Tables (POKEY Ch 1 & 2 across 24 frames, ~0.5s) ---
@@ -46,12 +46,6 @@ crash_snd_audc2
 SECRET_CLICK_FRAMES     = 3
 
 secret_sound_timer      dta 0
-
-.proc start_secret_sound
-    lda #SECRET_CLICK_FRAMES
-    sta secret_sound_timer
-    rts
-.endp
 
 .proc update_secret_sound
     lda secret_sound_timer

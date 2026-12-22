@@ -8,7 +8,6 @@ import re
 import subprocess
 import sys
 
-import pytest
 
 
 def test_parse_real_jabberwocky_lab_and_lst(tmp_path: Path) -> None:

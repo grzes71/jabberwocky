@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Optional, Tuple
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, 
+    QDialog, QVBoxLayout, QGridLayout, QLabel,
     QLineEdit, QPushButton, QFileDialog, QDialogButtonBox, QMessageBox
 )
 

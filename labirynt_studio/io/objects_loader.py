@@ -1,7 +1,7 @@
 """Wczytywanie i obsługa definicji obiektów z objects.yaml."""
 
 from pathlib import Path
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Union
 import yaml
 from ..model.models import ObjectDefinition, ObjectSize, ObjectFlags
 

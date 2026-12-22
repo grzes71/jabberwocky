@@ -1,5 +1,4 @@
 import sys
-from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QApplication
 
@@ -78,7 +77,7 @@ def test_full_studio_workflow(qapp, tmp_path):
 
     # 7. Zapis projektu do pliku YAML
     save_file = tmp_path / "project.yaml"
-    from labirynt_studio.io.project_io import save_project_to_yaml, load_project_from_yaml
+    from labirynt_studio.io.project_io import save_project_to_yaml
     ok, err = save_project_to_yaml(window.project, save_file)
     assert ok is True
     assert save_file.exists()

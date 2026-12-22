@@ -2,6 +2,26 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Porządki w kodzie i niewidoczna przebudowa poziomu
+
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm): Nowa procedura `blank_display` wygasza obraz przed przebudową planszy po kraksie i przy przejściu na kolejny poziom. Wcześniej przez ok. 3 klatki widać było do połowy narysowaną planszę.
+  - Usunięto nieużywany kod: `shift_vram_left`, `restore_all_secrets`, `start_secret_sound`, `increase_energy_100`, zmienne po podwójnym buforze (`active_vram_buf`, `vram_swap_pending`, `vram_hi_tbl`) oraz stare aliasy, w tym `BLOCKING_VRAM` i `GAME_ACTION_VRAM_B`.
+  - Poprawiono komentarze z nieaktualnymi adresami pamięci.
+- **Narzędzia**:
+  - [scripts/labirynt_builder.py](scripts/labirynt_builder.py): Ekrany dla portalu powstają tak jak w silniku: puste kafle są przezroczyste, a obiekt ucięty na prawej krawędzi zachowuje układ wierszy. Obecne 35 ekranów wygląda tak samo jak wcześniej.
+  - Usunięto 90 nieużywanych importów i zbędnych f-stringów w narzędziach i testach oraz dodano brakujący import `Optional`.
+- **Testy automatyczne**:
+  - [tests/test_level_rebuild.py](tests/test_level_rebuild.py): Plansza zmienia się tylko przy wygaszonym obrazie, a wszystkie ekrany z Pythona są identyczne z ekranami silnika.
+  - [tests/test_labirynt_builder.py](tests/test_labirynt_builder.py): Przezroczystość i przycinanie kafli.
+- **Dokumentacja**:
+  - [README.md](README.md), [.agents/rules/02-asm-6502-rules.md](.agents/rules/02-asm-6502-rules.md): Zaktualizowano stronę zerową, listę skryptów i opis testów.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (36 739 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 367/367 zakończone sukcesem.
+  - Emulator atari800 (PAL, XL): start gry, lot, kraksa i odrodzenie smoka działają.
+
+
 ## [2026-12-22] - Płynne przewijanie przy zmianie ekranów
 
 - **Silnik przewijania**:

@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, 
                                QPushButton, QHBoxLayout, QAbstractItemView)
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Signal
 
 class TimelineWidget(QWidget):
     frame_selected = Signal(int)
