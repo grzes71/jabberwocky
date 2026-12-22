@@ -2,6 +2,14 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-21] - Pełne testy przy każdym pull requeście
+
+- **Potoki CI/CD**:
+  - [.github/workflows/tests.yml](.github/workflows/tests.yml): Nowy workflow buduje grę i uruchamia cały zestaw testów (`make all`, `make test`) dla każdego pull requesta do `main`. Wcześniej pull request sprawdzał tylko dane portalu, a pełne testy szły dopiero po merge'u, w trakcie wydania. Nowy push do tego samego pull requesta przerywa poprzedni przebieg.
+- **Weryfikacja**:
+  - Workflow uruchamia się na pull requeście, który go dodaje.
+
+
 ## [2026-12-21] - Kolizje zgodne z obrazem i koniec niewidzialnych przeszkód
 
 - **Kolizje smoka**:
