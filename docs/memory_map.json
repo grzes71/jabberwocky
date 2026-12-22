@@ -37,15 +37,15 @@
   {
     "name": "CODE",
     "start_address": "$2800",
-    "end_address": "$3C92",
-    "size": 5267,
+    "end_address": "$3DD8",
+    "size": 5593,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$3C93",
+    "start_address": "$3DD9",
     "end_address": "$3FFF",
-    "size": 877,
+    "size": 551,
     "type": "free"
   },
   {

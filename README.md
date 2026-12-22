@@ -58,7 +58,7 @@ Projekt łączy tradycyjne programowanie w asemblerze 6502 (MADS) z nowoczesnym 
 - **Animacja i fizyka sprajtów PMG (Player/Missile Graphics)**:
   - Wieloklatkowy dwukolorowy sprajt smoka Jabberwocky (nałożone Player 0 i Player 1, trzeci kolor z OR w GTIA; klatki i kolory z `sprites/jabberwocky-2bit.sprite.json`) z akumulatorem fazy 16-bit (format 8.8) zapewniającym płynne machanie skrzydłami skorelowane z prędkością lotu.
   - Fizyka ruchu pionowego i poziomego w arytmetyce stałoprzecinkowej (prędkość, akceleracja, hamowanie, inercja).
-  - Zianie ogniem oparte na pociskach PMG (tryb 5th player, `GPRIOR = $11`, `COLPF3`), 8-klatkowa animacja rozszerzania i zwijania jęzora ognia z dedykowanymi efektami dźwiękowymi POKEY.
+  - Zianie ogniem oparte na pociskach PMG (tryb 5th player, `COLPF3`), kolorowane przerwaniami DLI: żółte przy pysku, dalej pomarańczowe z czerwonymi brzegami (`dli_fire_row`), 8-klatkowa animacja rozszerzania i zwijania jęzora ognia z dedykowanymi efektami dźwiękowymi POKEY.
   - Pasek energii smoka ze stałoprzecinkowym przelicznikiem Bresenhama, automatyczną detekcją PAL/NTSC i zabezpieczeniem przed wyczerpaniem tuż po respawnie.
   - Dwufazowa sekwencja śmierci smoka (zanik luminancji + przesunięcie w lewo, eksplozja POKEY).
 - **Interakcja ze światem i detekcja kolizji**:
