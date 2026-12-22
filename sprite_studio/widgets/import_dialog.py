@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from PIL import Image
 from PySide6.QtCore import Qt, QRectF, QPointF
@@ -9,6 +9,7 @@ from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QImage
 from PySide6.QtWidgets import (
     QDialog,
     QWidget,
+    QGridLayout,
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
@@ -24,13 +25,24 @@ from PySide6.QtWidgets import (
 )
 
 from sprite_studio.models import Frame
-from sprite_studio.palette import get_atari_rgb, mix_atari_colors
+from sprite_studio.palette import AtariColorDialog, get_atari_rgb, mix_atari_colors, nearest_atari_color
 from sprite_studio.image_import import (
     load_image,
     slice_image,
     compute_slice_ranges,
     detect_image_color_mode,
     convert_frame_to_pixels,
+    convert_indexed_frame,
+    default_index_mapping,
+    get_index_colors,
+)
+
+# Bits are written as "first sprite, second sprite".
+BIT_CHOICES = (
+    ("00 - background", "0"),
+    ("01 - second sprite", "2"),
+    ("10 - first sprite", "1"),
+    ("11 - both sprites", "3"),
 )
 
 
@@ -136,9 +148,12 @@ class FramePreviewCanvas(QWidget):
         self.color_mode: int = 2
         self.color1: int = 0
         self.color2: int = 0
+        self.atari_colors: bool = False
         self.setMinimumSize(8 * self.zoom + 20, 100)
 
-    def set_palette(self, color_mode: int, color1: int, color2: int):
+    def set_palette(self, color_mode: int, color1: int, color2: int, atari_colors: bool = False):
+        """With `atari_colors` every colour is shown as given, also when it is black (0)."""
+        self.atari_colors = atari_colors
         self.color_mode = color_mode
         self.color1 = color1
         self.color2 = color2
@@ -151,6 +166,9 @@ class FramePreviewCanvas(QWidget):
         self.update()
 
     def _get_pixel_color(self, char: str) -> QColor:
+        if self.atari_colors:
+            shown = {"1": self.color1, "2": self.color2, "3": mix_atari_colors(self.color1, self.color2)}
+            return get_atari_rgb(shown.get(char, 0))
         if char == "1":
             if self.color1 > 0:
                 return get_atari_rgb(self.color1)
@@ -224,6 +242,11 @@ class ImageImportDialog(QDialog):
         self.source_image: Image.Image = load_image(self.image_path)
         self.detected_mode, self.detected_desc = detect_image_color_mode(self.source_image)
 
+        # Only indexed images with up to 4 colours can be mapped index by index
+        self.index_colors: Optional[Dict[int, Tuple[int, int, int]]] = get_index_colors(self.source_image)
+        self.mapping_combos: Dict[int, QComboBox] = {}
+        self.picked_colors: Dict[str, int] = {}  # sprite pixel ('1' or '2') -> colour chosen by hand
+
         self.slices: List[Image.Image] = []
         self.binary_frames: List[Frame] = []
         self.current_frame_idx: int = 0
@@ -253,7 +276,6 @@ class ImageImportDialog(QDialog):
         converted_group = QGroupBox("Sprite Frame Preview (8 × H)")
         converted_layout = QVBoxLayout(converted_group)
         self.binary_canvas = FramePreviewCanvas()
-        self.binary_canvas.set_palette(self.detected_mode, self.color1, self.color2)
         converted_layout.addWidget(self.binary_canvas, 1)
 
         # Frame navigation controls
@@ -359,6 +381,9 @@ class ImageImportDialog(QDialog):
 
         root_layout.addWidget(params_group)
 
+        self._setup_mapping_group()
+        root_layout.addWidget(self.mapping_group)
+
         # Dialog Buttons
         button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         button_box.button(QDialogButtonBox.Ok).setText("Import Frames")
@@ -366,9 +391,102 @@ class ImageImportDialog(QDialog):
         button_box.rejected.connect(self.reject)
         root_layout.addWidget(button_box)
 
+    def _setup_mapping_group(self):
+        """Build the index -> bits rows and the Atari colour preview controls."""
+        self.mapping_group = QGroupBox("Color Index Mapping (bits: first sprite, second sprite)")
+        layout = QHBoxLayout(self.mapping_group)
+
+        rows = QGridLayout()
+        index_colors = self.index_colors or {}
+        defaults = default_index_mapping(list(index_colors))
+        for row, (index, rgb) in enumerate(index_colors.items()):
+            swatch = QLabel()
+            swatch.setFixedSize(28, 18)
+            swatch.setStyleSheet(f"background-color: {QColor(*rgb).name()}; border: 1px solid #888;")
+            combo = QComboBox()
+            for label, pixel in BIT_CHOICES:
+                combo.addItem(label, pixel)
+            combo.setCurrentIndex(combo.findData(defaults[index]))
+            combo.currentIndexChanged.connect(self._recompute_binarization)
+            self.mapping_combos[index] = combo
+            rows.addWidget(swatch, row, 0)
+            rows.addWidget(QLabel(f"Index {index}:"), row, 1)
+            rows.addWidget(combo, row, 2)
+        rows.setColumnStretch(2, 1)
+        layout.addLayout(rows, 1)
+
+        colors_layout = QVBoxLayout()
+        self.chk_atari = QCheckBox("Preview in Atari colors")
+        self.chk_atari.setToolTip("Colors start as the closest match to the image and are saved to the sprite on import")
+        self.chk_atari.toggled.connect(self._update_palette)
+        self.btn_atari_color1 = QPushButton()
+        self.btn_atari_color1.clicked.connect(lambda: self._pick_atari_color("1"))
+        self.btn_atari_color2 = QPushButton()
+        self.btn_atari_color2.clicked.connect(lambda: self._pick_atari_color("2"))
+        self.lbl_atari_mix = QLabel()
+        self.lbl_atari_mix.setAlignment(Qt.AlignCenter)
+        self.lbl_atari_mix.setToolTip("Where both sprites overlap, the hardware shows the OR of their colors")
+        for widget in (self.chk_atari, self.btn_atari_color1, self.btn_atari_color2, self.lbl_atari_mix):
+            colors_layout.addWidget(widget)
+        layout.addLayout(colors_layout, 1)
+
+    def _is_mapping_active(self) -> bool:
+        return self.index_colors is not None and self.get_color_mode() == 4
+
+    def _get_index_mapping(self) -> Dict[int, str]:
+        return {index: combo.currentData() for index, combo in self.mapping_combos.items()}
+
+    def _get_sprite_color(self, pixel: str) -> int:
+        """Colour of one sprite: picked by hand, else converted from its index, else unchanged."""
+        if pixel in self.picked_colors:
+            return self.picked_colors[pixel]
+        for index, mapped in self._get_index_mapping().items():
+            if mapped == pixel:
+                return nearest_atari_color(self.index_colors[index])
+        return self.color1 if pixel == "1" else self.color2
+
+    def _pick_atari_color(self, pixel: str):
+        name = "First" if pixel == "1" else "Second"
+        color, ok = AtariColorDialog.get_color(
+            self._get_sprite_color(pixel), parent=self, title=f"Select {name} Sprite Color"
+        )
+        if ok:
+            self.picked_colors[pixel] = color
+            self._update_palette()
+
+    def get_atari_colors(self) -> Optional[Tuple[int, int]]:
+        """Colours to save in the sprite, or None when the Atari preview is off."""
+        if not (self._is_mapping_active() and self.chk_atari.isChecked()):
+            return None
+        return self._get_sprite_color("1"), self._get_sprite_color("2")
+
+    def _update_palette(self):
+        """Refresh the preview colours and the controls that depend on the mapping."""
+        mapping_active = self._is_mapping_active()
+        self.mapping_group.setVisible(mapping_active)
+        for widget in (self.slider_th, self.spin_th, self.chk_inverse):
+            widget.setEnabled(not mapping_active)
+
+        colors = self.get_atari_colors()
+        color1, color2 = colors or (self.color1, self.color2)
+        self.binary_canvas.set_palette(self.get_color_mode(), color1, color2, atari_colors=colors is not None)
+
+        if mapping_active:
+            first, second = self._get_sprite_color("1"), self._get_sprite_color("2")
+            for widget, label, color in (
+                (self.btn_atari_color1, "First sprite", first),
+                (self.btn_atari_color2, "Second sprite", second),
+                (self.lbl_atari_mix, "Both (OR)", mix_atari_colors(first, second)),
+            ):
+                widget.setEnabled(colors is not None)
+                widget.setText(f"{label}: ${color:02X}")
+                rgb = get_atari_rgb(color)
+                text = "#000000" if rgb.lightness() > 128 else "#ffffff"
+                style = f"background-color: {rgb.name()}; color: {text}; font-weight: bold; padding: 4px;"
+                widget.setStyleSheet(style if colors else "")
+
     def _on_color_mode_changed(self, idx: int):
         mode = self.combo_color_mode.currentData()
-        self.binary_canvas.set_palette(mode, self.color1, self.color2)
         if mode == 4:
             self.lbl_th_name.setText("Threshold (4-level):")
             self.lbl_th_name.setToolTip("Sensitivity slider distributing luminance into 4 color levels (0, 1, 2, 3)")
@@ -455,18 +573,23 @@ class ImageImportDialog(QDialog):
         direction = self.combo_dir.currentData()
         count = self.spin_count.value()
         color_mode = self.combo_color_mode.currentData()
+        mapping = self._get_index_mapping() if self._is_mapping_active() else None
+        self._update_palette()
 
         frames: List[Frame] = []
         for s_img in self.slices:
-            pixels = convert_frame_to_pixels(
-                frame_image=s_img,
-                target_width=8,
-                target_height=self.target_height,
-                color_mode=color_mode,
-                threshold=threshold,
-                inverse=is_inverse,
-                fit_mode=fit_mode,
-            )
+            if mapping is not None:
+                pixels = convert_indexed_frame(s_img, self.target_height, mapping, fit_mode)
+            else:
+                pixels = convert_frame_to_pixels(
+                    frame_image=s_img,
+                    target_width=8,
+                    target_height=self.target_height,
+                    color_mode=color_mode,
+                    threshold=threshold,
+                    inverse=is_inverse,
+                    fit_mode=fit_mode,
+                )
             frames.append(Frame(pixels=pixels))
 
         self.binary_frames = frames
@@ -475,7 +598,7 @@ class ImageImportDialog(QDialog):
             self.current_frame_idx = max(0, len(self.binary_frames) - 1)
 
         mode_str = f"Mode: {color_mode}-color ({'2-bit Overlap' if color_mode == 4 else '1-bit'})"
-        inv_str = " | Inverse: On" if is_inverse else ""
+        inv_str = " | Inverse: On" if is_inverse and mapping is None else ""
         fit_str = f" | Fit: {fit_mode.capitalize()}" if fit_mode else ""
         self.lbl_info.setText(
             f"File: {self.image_path.name} ({self.source_image.width} × {self.source_image.height} px)\n"
