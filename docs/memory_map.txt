@@ -16,8 +16,9 @@ $88      2      PTR_COLL             16-bit pointer: object collision tiles look
 $8A      2      PTR_GLYPH7           16-bit pointer: glyph shown in VRAM column 7
 $8C      2      PTR_GLYPH8           16-bit pointer: glyph shown in VRAM column 8
 $8E      2      PTR_GLYPH9           16-bit pointer: glyph shown in VRAM column 9
+$90      1      FIRE_LINES           Scanlines left in the current part of the flame kernel
 --------------------------------------------------------------------------------
-[ FREE ZERO PAGE: $90 - $FF (112 bytes free / 128 bytes total) ]
+[ FREE ZERO PAGE: $91 - $FF (111 bytes free / 128 bytes total) ]
 
 --------------------------------------------------------------------------------
 2. SYSTEM VECTORS ($0200 - $03FF)
@@ -35,8 +36,8 @@ Start - End     Size (B)   Segment / Name       Type
 $0800 - $080A         11   CODE                 code
 $080B - $1FFC       6130   ENGINE               code
 [ FREE SPACE: $1FFD - $27FF (2051 bytes) ]
-$2800 - $3C92       5267   CODE                 code
-[ FREE SPACE: $3C93 - $3FFF (877 bytes) ]
+$2800 - $3DD8       5593   CODE                 code
+[ FREE SPACE: $3DD9 - $3FFF (551 bytes) ]
 $4000 - $5B67       7016   VRAM                 data
 [ FREE SPACE: $5B68 - $5BFF (152 bytes) ]
 $5C00 - $5FFF       1024   FONT                 data
@@ -52,8 +53,8 @@ $9A00 - $A155       1878   CMC_PLAYER_ADDR      code
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   36965 bytes
-Total Free RAM:   10139 bytes (21.5% free headroom)
+Total RAM Used:   37291 bytes
+Total Free RAM:    9813 bytes (20.8% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

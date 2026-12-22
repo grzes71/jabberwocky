@@ -2,6 +2,23 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Kolorowy ogień smoka
+
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm): Płomień jest żółty przy pysku, dalej pomarańczowy z czerwonymi brzegami. Przerwanie `dli_fire_row` zmienia `COLPF3` w trakcie linii i zaraz za płomieniem przywraca kolor pola gry, więc niebieskie obiekty zachowują swój kolor. Kolory są w tablicach `pal_fire_left` i `pal_fire_right`.
+  - Przerwania w rzędach pola akcji są włączone tylko wtedy, gdy smok zieje ogniem. Sprite'y 2 i 3 pozostają wolne.
+  - `render_fire` nie zeruje już `fire_prev_y` podczas przesuwania płomienia, bo tę zmienną czytają przerwania.
+  - [zeropage.asm](zeropage.asm): Nowa zmienna `FIRE_LINES`.
+- **Testy automatyczne**:
+  - [tests/test_fire_colors.py](tests/test_fire_colors.py): Kolory na każdej możliwej wysokości płomienia, przywracanie koloru pola gry i łańcuch przerwań DLI.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis kolorowania ognia.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (37 345 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 439/439 zakończone sukcesem.
+  - Emulator atari800 (PAL, XL): kolory i dolny pasek statusu sprawdzone przy górnej i dolnej krawędzi pola gry oraz w środku.
+
+
 ## [2026-12-22] - Ogień smoka z hot spotów klatek
 
 - **Silnik gry**:

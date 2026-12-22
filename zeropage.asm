@@ -13,3 +13,6 @@ PTR_COLL    = $88       ; 16-bit pointer: object collision tiles lookup
 PTR_GLYPH7  = $8A       ; 16-bit pointer: glyph shown in VRAM column 7
 PTR_GLYPH8  = $8C       ; 16-bit pointer: glyph shown in VRAM column 8
 PTR_GLYPH9  = $8E       ; 16-bit pointer: glyph shown in VRAM column 9
+
+; Fire colors (DLI only)
+FIRE_LINES  = $90       ; Scanlines left in the current part of the flame kernel

@@ -14,6 +14,8 @@ DRAGON_START_X          = 64            ; Left side of action playfield
 DRAGON_START_Y          = 107           ; Centered vertically in ANTIC 5 (32..207)
 DRAGON_MIN_Y            = 40            ; Top boundary (first scanline of ANTIC 5, below top status)
 DRAGON_MAX_Y            = 190           ; Bottom boundary (above bottom status)
+FIRE_LAST_DLI_VCOUNT    = [ACTION_TOP_SCANLINE + 159] / 2 ; VCOUNT of the DLI ending action row 9
+FIRE_COLOR_MAX_Y        = ACTION_TOP_SCANLINE + 11 * 16 - 8 ; Lowest flame that ends before the bottom status bar DLI
 PRIOR_ACTION            = $31           ; Bit 0: players over playfield, bit 4: 5th player (missiles),
                                         ; bit 5: overlapping players show the OR of their colors
 BOTTOM_BAR_P0_X         = 48            ; Left edge of normal playfield text (column 0)
@@ -987,14 +989,13 @@ render_fire
     inx
     dey
     bne @-
-    lda #0
-    sta fire_prev_y
 
 @check_active
     lda fire_state
     bne @render_active
-    ; Inactive: clear HPOSM0..3 and SIZEM
+    ; Inactive: clear HPOSM0..3 and SIZEM. The DLIs read fire_prev_y, so a burning flame never sets it to 0
     lda #0
+    sta fire_prev_y
     sta cur_hposm0
     sta cur_hposm1
     sta cur_hposm2
@@ -1220,12 +1221,182 @@ dli_game_action
 
     sta HITCLR                  ; [4] (95) Clear collision latches right before action area starts
 
-    lda #<dli_game_bottom       ; [2] (97) Chain to DLI 3 (bottom status)
-    sta VDSLST                  ; [4] (101)
-    lda #>dli_game_bottom       ; [2] (103)
-    sta VDSLST+1                ; [4] (107)
-    pla                         ; [4] (111) Restore accumulator
-    rti                         ; [6] (117) Return from interrupt
+    ; While the dragon breathes fire, every action row but the last one ends with a DLI that looks for the flame.
+    ; Only this DLI changes the row flags, so they always agree with the DLI chain of the frame.
+    lda fire_state
+    ora fire_prev_y
+    bne @fire_rows
+    lda fire_dli_on
+    beq @no_fire_rows
+    lda #DL_MODE_5 | DL_LMS | DL_HSCROL
+    jsr set_action_row_modes
+    lda #0
+    sta fire_dli_on
+@no_fire_rows
+    lda #<dli_game_bottom       ; Chain to DLI 3 (bottom status)
+    sta VDSLST
+    lda #>dli_game_bottom
+    sta VDSLST+1
+    pla
+    rti
+
+@fire_rows
+    lda fire_dli_on
+    bne @fire_rows_set
+    lda #DL_MODE_5 | DL_LMS | DL_HSCROL | DL_DLI
+    sta fire_dli_on
+    jsr set_action_row_modes
+@fire_rows_set
+    lda #<dli_fire_row
+    sta VDSLST
+    lda #>dli_fire_row
+    sta VDSLST+1
+    txa
+    pha
+    ldx #[ACTION_TOP_SCANLINE - 1] / 2 ; The first row may hold the flame as well
+    jmp fire_row_check
+
+; Write ANTIC mode A to action rows 0..9 (clobbers nothing else)
+set_action_row_modes
+    :10 sta dlist_game_action_lms + 3 * #
+    rts
+
+; ------------------------------------------------------------------------------
+; Fire colors: the missiles show COLPF3, so it is rewritten while the beam crosses the flame
+; (yellow at the mouth, then orange and red) and restored right behind it.
+; Refresh and playfield DMA leave one CPU cycle in four there, enough for one color change per scanline,
+; so the third color comes from the outer scanlines of the flame (see pal_fire_left / pal_fire_right).
+; The DLI runs on the last scanline of each action row. When the flame starts 4..19 scanlines
+; below, it waits for it and colors its 7 scanlines; the next DLI handles a lower flame.
+; ------------------------------------------------------------------------------
+; One flame scanline: left color before the flame, right color inside it, playfield color behind it.
+; The cycle count up to STX, set with 4 or 5 cycles of padding, decides where the color changes.
+fire_scanline .macro padding
+    sta WSYNC
+    ldx pal_fire_right,y
+    lda pal_fire_left,y
+    sta COLPF3
+    lda pal_action_breath
+    dey
+    .if :padding = 5
+    cmp FIRE_LINES              ; 3 cycles, result unused
+    .else
+    nop
+    .endif
+    nop
+    stx COLPF3
+    sta COLPF3
+.endm
+
+dli_fire_row
+    pha
+    txa
+    pha
+    ldx VCOUNT
+fire_row_check                  ; In: X = VCOUNT of this DLI (its scanline is 2 * X + 1); A and X on the stack
+    txa
+    asl
+    sec
+    sbc fire_prev_y             ; $EC..$FB: the flame starts 4..19 scanlines below
+    cmp #$EC
+    bcc @no_flame_here
+    cmp #$FC
+    bcs @no_flame_here
+    eor #$FF
+    sec
+    sbc #4
+    sta FIRE_LINES              ; Scanlines between the synchronization point and the flame (0..15)
+    lda fire_prev_y
+    cmp #FIRE_COLOR_MAX_Y + 1
+    bcc @color_flame
+@no_flame_here
+    cpx #FIRE_LAST_DLI_VCOUNT
+@chain                          ; In: C = 1 when the last row DLI is over
+    bcc @row_done
+    lda #<dli_game_bottom       ; The next DLI belongs to the bottom status bar
+    sta VDSLST
+    lda #>dli_game_bottom
+    sta VDSLST+1
+@row_done
+    pla
+    tax
+    pla
+    rti
+
+@color_flame
+    tya
+    pha
+    lda #$40                    ; The flame may cross the DLI of the next row: keep it out
+    sta NMIEN
+
+    ; Flame scanlines before the next character row starts: its first scanline leaves no CPU time
+    lda #13
+    sec
+    sbc FIRE_LINES
+    bcc @whole_flame            ; That row has already started
+    cmp #7
+    bcc @crosses_row
+@whole_flame
+    lda #7
+@crosses_row
+    tay
+
+    inx                         ; The first scanline of this row is over 3 scanlines after the DLI
+    inx
+@sync
+    cpx VCOUNT
+    bne @sync
+    ldx FIRE_LINES              ; X = scanlines to wait
+    sty FIRE_LINES
+    ldy #6                      ; Y = flame scanline, from 6 (top) down to 0
+    lda FIRE_LINES
+    beq @wait_row_start
+    txa
+    beq @upper_part
+@wait_flame                     ; The flame may follow a scanline without CPU time: go straight to its WSYNC
+    sta WSYNC
+    dex
+    bne @wait_flame
+
+@upper_part
+    fire_scanline 5
+    dec FIRE_LINES
+    bne @upper_part
+    tya
+    bmi @flame_done
+    bpl @row_start
+
+@wait_row_start
+    sta WSYNC
+    dex
+    bne @wait_row_start
+@row_start
+    ldx pal_fire_right,y        ; First scanline of a character row: one color only
+    sta WSYNC
+    stx COLPF3
+    dey
+    bmi @flame_done
+
+    fire_scanline 4             ; After it ANTIC gives the CPU back a little later
+    tya
+    bmi @flame_done
+@lower_part
+    fire_scanline 5
+    tya
+    bpl @lower_part
+
+@flame_done
+    lda pal_action_breath
+    sta COLPF3
+@pass_last_dli
+    lda VCOUNT                  ; Do not enable DLIs just above the last row DLI
+    cmp #FIRE_LAST_DLI_VCOUNT
+    beq @pass_last_dli
+    lda #$C0
+    sta NMIEN
+    pla
+    tay
+    jmp @chain                  ; Carry still holds the VCOUNT comparison
 
 dli_game_bottom
     pha                         ; [3] (3) Save accumulator
@@ -3137,6 +3308,12 @@ current_screen_idx  dta 0
 pal_action_dragon   dta DRAGON_COLOR_1 ; COLPM0: Smok, pierwszy sprite (kolor z pliku sprite'a)
 pal_action_dragon2  dta DRAGON_COLOR_2 ; COLPM1: Smok, drugi sprite (nakładanie: OR obu kolorów)
 pal_action_breath   dta 130         ; COLPF3: Zianie ogniem / pociski / PF3_INV (colors.yaml: 130)
+FIRE_YELLOW         = $EE
+FIRE_ORANGE         = $1A
+FIRE_RED            = $24
+; COLPF3 on the 7 flame scanlines (bottom to top): from the mouth and behind the color change
+pal_fire_left       dta FIRE_RED, FIRE_ORANGE, FIRE_YELLOW, FIRE_YELLOW, FIRE_YELLOW, FIRE_ORANGE, FIRE_RED
+pal_fire_right      dta FIRE_RED, FIRE_RED, FIRE_ORANGE, FIRE_ORANGE, FIRE_ORANGE, FIRE_RED, FIRE_RED
 pal_action_bk       dta 0           ; COLBK:  Tło ekranu akcji i ramka (colors.yaml: 0)
 pal_action_pf0      dta 20          ; COLPF0: Pole gry 0 (colors.yaml: 20)
 pal_action_pf1      dta 24          ; COLPF1: Pole gry 1 (colors.yaml: 24)
@@ -3241,6 +3418,7 @@ death_move_timer    dta 0           ; Sub-frame timer for horizontal shift (6..1
 fire_state          dta 0           ; 0 = inactive, 1 = expanding, 2 = peak, 3 = retracting
 fire_frame          dta 0           ; Frame 0..7
 fire_timer          dta 0           ; Countdown timer in frames
+fire_dli_on         dta 0           ; Row DLIs of the action area enabled in the display list
 fire_prev_y         dta 0           ; Previous scanline Y rendered in M_ADDR
 
 ; --- Fire Animation & Geometry Tables (8 frames) ---
