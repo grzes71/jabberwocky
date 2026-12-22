@@ -265,7 +265,7 @@ Aplikacja desktopowa w PySide6 do projektowania wieloklatkowych sprajtów PMG At
 - Obsługa wielu klatek animacji z kontrolą czasu trwania i podglądem na żywo.
 - Import obrazów rastrowych z dopasowaniem luminancji, kadrowaniem i skalowaniem proporcji.
 - Import indeksowanych PNG (do 4 kolorów) z mapowaniem indeksu koloru na bity obu sprajtów (domyślnie 0→00, 1→01, 2→10, 3→11; pierwszy bit to pierwszy sprajt) i z podglądem w kolorach Atari wstępnie dobranych z palety PNG.
-- Hot spot klatki: przycisk „Hot Spot (H)” włącza zaznaczanie jednego piksela (lewy przycisk myszy ustawia, prawy usuwa). Punkt zapisuje się w pliku sprajta jako `"hotspot": {"x": …, "y": …}` i przesuwa się razem z obrazem przy odbiciu i przesunięciu.
+- Hot spot klatki: przycisk „Hot Spot (H)” włącza zaznaczanie jednego piksela (lewy przycisk myszy ustawia, prawy usuwa). Punkt zapisuje się w pliku sprajta jako `"hotspot": {"x": …, "y": …}` i przesuwa się razem z obrazem przy odbiciu i przesunięciu. W sprajcie smoka hot spot wyznacza początek ognia i musi być ustawiony w każdej klatce.
 - Eksport do formatu JSON kompilowanego przez `scripts/compile_sprites.py`.
 
 Uruchomienie:

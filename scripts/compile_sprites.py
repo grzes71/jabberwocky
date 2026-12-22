@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import sys
-from typing import List
+from typing import List, Optional, Tuple
 
 
 @dataclass
@@ -20,6 +20,7 @@ class SpriteFrame:
     """Single 2D frame: pixel strings of '0'..'3' (bit 0 = first player, bit 1 = second player)."""
 
     pixels: List[str] = field(default_factory=list)
+    hotspot: Optional[Tuple[int, int]] = None   # Marked pixel (x, y), for the dragon: its mouth
 
 
 @dataclass
@@ -76,7 +77,15 @@ def load_sprite_json(json_path: Path) -> SpriteData:
                 raise ValueError(
                     f"Frame {f_idx} line {line_idx} contains invalid characters (allowed: {allowed}): {line_str}"
                 )
-        frames.append(SpriteFrame(pixels=[str(l).strip() for l in pixel_lines]))
+        spot = f_data.get("hotspot")
+        hotspot = (int(spot["x"]), int(spot["y"])) if spot else None
+        if hotspot and not (0 <= hotspot[0] < width and 0 <= hotspot[1] < height):
+            raise ValueError(f"Frame {f_idx} hot spot {hotspot} lies outside {width}x{height}")
+        frames.append(SpriteFrame(pixels=[str(l).strip() for l in pixel_lines], hotspot=hotspot))
+
+    missing = [i for i, frame in enumerate(frames) if frame.hotspot is None]
+    if missing and len(missing) < len(frames):
+        raise ValueError(f"Frame {missing[0]} has no hot spot, but other frames do")
 
     return SpriteData(
         id=str(s0.get("id", "SPRITE_0")),
@@ -151,6 +160,14 @@ def generate_mads_assembly(sprite: SpriteData, prefix: str = "dragon") -> str:
     lines.append(f"{prefix}_frame_max_y")
     lines.append("    dta " + ", ".join(str(y) for y in max_ys))
     lines.append("")
+
+    hotspots = [frame.hotspot for frame in sprite.frames if frame.hotspot]
+    if hotspots:
+        lines.append("; Per-frame hot spot (pixel column and line inside the sprite)")
+        for axis, values in zip("xy", zip(*hotspots)):
+            lines.append(f"{prefix}_frame_hotspot_{axis}")
+            lines.append("    dta " + ", ".join(str(v) for v in values))
+        lines.append("")
 
     return "\n".join(lines)
 

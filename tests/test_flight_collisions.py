@@ -6,7 +6,7 @@ from typing import List
 
 import pytest
 
-from flight_sim import Flight, FrameResult, World
+from flight_sim import Flight, FrameResult, World, show_flame
 
 # Contact this long (in color clocks of scroll) is a plain hit, never a forgivable glance.
 PLAIN_HIT_DISTANCE = 10
@@ -181,8 +181,7 @@ def test_flame_hits_displayed_row(world: World) -> None:
     base = flight.labels["ACTION_TOP_SCANLINE"] if "ACTION_TOP_SCANLINE" in flight.labels else flight.action_top
     assert base == flight.action_top
     for row in range(11):
-        # Flame covers dragon_y + 10 .. dragon_y + 16: put it fully inside the row
-        flight["DRAGON_Y"] = flight.action_top + row * 16 - 10 + 9
+        show_flame(flight.mem, flight.labels, row)
         flight["FIRE_STATE"] = 1
         flight["FLAME_M_PF"] = 1
         flight.call("CHECK_FLAME_OBJECT_COLLISION")

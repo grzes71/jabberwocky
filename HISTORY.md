@@ -2,6 +2,24 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Ogień smoka z hot spotów klatek
+
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm): `render_fire` zaczyna płomień przy hot spocie wyświetlanej klatki smoka, zamiast na stałej wysokości `dragon_y + 10`. Punkty ustawia się w Sprite Studio.
+  - [engine/flame_collision.asm](engine/flame_collision.asm): Trafienia liczone są z miejsca, w którym płomień został narysowany (`fire_prev_y`, `cur_hposm0`), więc zawsze zgadzają się z obrazem. Stałą `FLAME_COL_MIN` zastąpiła zmienna `fc_flame_col_min`.
+- **Narzędzia**:
+  - [scripts/compile_sprites.py](scripts/compile_sprites.py): Tablice `dragon_frame_hotspot_x` i `dragon_frame_hotspot_y` z pliku sprajta. Punkt poza klatką albo ustawiony tylko w części klatek przerywa kompilację i komunikat podaje numer klatki.
+- **Testy automatyczne**:
+  - [tests/test_fire_hotspot.py](tests/test_fire_hotspot.py): Kompilacja punktów, położenie ognia w każdej klatce oraz zgodność trafień z obrazem.
+  - [tests/test_flame_collision.py](tests/test_flame_collision.py), [tests/test_flight_collisions.py](tests/test_flight_collisions.py): Położenie płomienia ustawia wspólna funkcja `show_flame` z [tests/flight_sim.py](tests/flight_sim.py).
+- **Dokumentacja**:
+  - [README.md](README.md): Hot spot smoka wyznacza początek ognia.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (37 019 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 434/434 zakończone sukcesem.
+  - Emulator atari800 (PAL, XL): ogień wychodzi z pyska smoka w różnych klatkach animacji.
+
+
 ## [2026-12-22] - Hot spoty klatek w Sprite Studio
 
 - **Sprite Studio**:
