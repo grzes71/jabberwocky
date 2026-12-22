@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QSlider
-from PySide6.QtGui import QPainter, QColor, QBrush
+from PySide6.QtGui import QPainter, QColor
 from PySide6.QtCore import Qt, QTimer
 
 from sprite_studio.models import Frame, Sprite

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-import sys
 from typing import List, Tuple
 
 # Polish diacritics mapping for custom font (fonts/text.fnt)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, 
-                               QPushButton, QHBoxLayout, QMessageBox)
+                               QPushButton, QHBoxLayout)
 from PySide6.QtCore import Signal
 from sprite_studio.models import Sprite, Project
 

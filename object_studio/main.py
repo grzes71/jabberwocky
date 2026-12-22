@@ -5,11 +5,11 @@ import copy
 from typing import Optional
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout, 
                               QVBoxLayout, QFormLayout, QLineEdit, QSpinBox, 
-                              QCheckBox, QGroupBox, QMenuBar, QMenu, QFileDialog, QMessageBox, QPushButton, QColorDialog, QScrollArea, QListWidget, QListWidgetItem, QLabel, QSizePolicy)
+                              QCheckBox, QGroupBox, QFileDialog, QMessageBox, QColorDialog, QScrollArea, QListWidget, QListWidgetItem, QLabel, QSizePolicy)
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtCore import Qt, QSettings
 
-from object_studio.models import Project, ObjectDefinition, ObjectSize, ObjectFlags
+from object_studio.models import Project, ObjectDefinition
 from object_studio.charset import Charset
 from object_studio.yaml_io import load_project, save_project, validate_project
 from object_studio.settings import CANVAS_WIDTH_TILES, CANVAS_HEIGHT_TILES, DEFAULT_COLORS

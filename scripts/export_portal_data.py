@@ -20,7 +20,6 @@ import argparse
 from datetime import datetime
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -39,13 +38,13 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 # Import labirynt_studio models and loaders
 from labirynt_studio.io.project_io import load_project_from_yaml
 from labirynt_studio.io.objects_loader import ObjectsLibrary
 from labirynt_studio.model.packing import unpack_xy, SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
-from scripts.labirynt_builder import bake_screen_vram, bake_screen_blocking, load_colors
+from scripts.labirynt_builder import bake_screen_vram, bake_screen_blocking
 from scripts.compile_sprites import load_sprite_json
 from scripts.extract_sap import parse_sap_header
 
@@ -496,8 +495,6 @@ def build_world_and_objects_reports() -> tuple[WorldReport, ObjectsReport]:
     if not objects_lib.load(objects_path):
         raise RuntimeError(f"Failed to load objects from {objects_path}")
 
-    raw_colors = load_colors(colors_path)
-
     # Palette
     palette_dict: Dict[str, PaletteColor] = {}
     import yaml
@@ -939,7 +936,7 @@ def build_memory_report(git_info: Dict[str, str]) -> MemoryReport:
         ZeroPageVarData(symbol="PTR_SRC", address="$80", size=2, description="16-bit source address pointer (texts, data streams)"),
         ZeroPageVarData(symbol="PTR_DST", address="$82", size=2, description="16-bit destination address pointer (VRAM, buffers)"),
         ZeroPageVarData(symbol="ZP_TMP", address="$84", size=2, description="8-bit scratchpad register / temporary variables"),
-        ZeroPageVarData(symbol="PTR_BLK", address="$86", size=2, description="16-bit blocking grid address pointer (BLOCKING_VRAM)"),
+        ZeroPageVarData(symbol="PTR_BLK", address="$86", size=2, description="16-bit collision flags buffer pointer"),
         ZeroPageVarData(symbol="PTR_COLL", address="$88", size=2, description="16-bit object collision tiles lookup pointer"),
         ZeroPageVarData(symbol="PTR_GLYPH7", address="$8A", size=2, description="16-bit pointer to the glyph shown in VRAM column 7"),
         ZeroPageVarData(symbol="PTR_GLYPH8", address="$8C", size=2, description="16-bit pointer to the glyph shown in VRAM column 8"),

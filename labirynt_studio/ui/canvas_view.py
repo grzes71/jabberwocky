@@ -1,24 +1,22 @@
 """Interaktywne płótno edytora ekranu 40x11 ze snapem do siatki 2x2, podglądem DESIGN / ATARI i operacjami myszy."""
 
-from typing import Optional, List, Tuple
-from PySide6.QtWidgets import QWidget, QMenu
+from typing import Optional, Tuple
+from PySide6.QtWidgets import QWidget
 from PySide6.QtGui import (
-    QPainter, QColor, QPen, QBrush, QMouseEvent, QKeyEvent, 
-    QUndoStack, QImage, QPixmap, QAction
+    QPainter, QColor, QPen, QMouseEvent, QKeyEvent,
+    QUndoStack
 )
-from PySide6.QtCore import Qt, Signal, QRect, QPoint
+from PySide6.QtCore import Qt, Signal, QRect
 
 from ..rendering.renderer import (
     AtariRenderer, CHAR_PIXEL_WIDTH, CHAR_PIXEL_HEIGHT,
     SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS,
     SCREEN_WIDTH_PIXELS, SCREEN_HEIGHT_PIXELS
 )
-from ..rendering.charset import Charset
-from ..rendering.palette import AtariPalette
 from ..io.objects_loader import ObjectsLibrary
-from ..model.models import Screen, ObjectInstance, ObjectDefinition
-from ..model.packing import snap_coordinate, GRID_STEP_X, GRID_STEP_Y
-from ..model.commands import AddObjectCommand, RemoveObjectCommand, MoveObjectCommand, PasteObjectsCommand
+from ..model.models import Screen, ObjectInstance
+from ..model.packing import GRID_STEP_X, GRID_STEP_Y
+from ..model.commands import AddObjectCommand, RemoveObjectCommand, MoveObjectCommand
 
 
 class CanvasView(QWidget):

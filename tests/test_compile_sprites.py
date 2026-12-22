@@ -7,7 +7,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-import pytest
 
 
 def test_compile_sprites_real_jabberwocky(tmp_path: Path) -> None:

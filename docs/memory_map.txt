@@ -11,7 +11,7 @@ Address  Size   Variable Name        Description
 $80      2      PTR_SRC              16-bit pointer: source address (e.g. text)
 $82      2      PTR_DST              16-bit pointer: destination address (e.g. VRAM)
 $84      2      ZP_TMP               8-bit temporary scratchpad
-$86      2      PTR_BLK              16-bit pointer: blocking grid address (BLOCKING_VRAM)
+$86      2      PTR_BLK              16-bit pointer: collision flags buffer address
 $88      2      PTR_COLL             16-bit pointer: object collision tiles lookup
 $8A      2      PTR_GLYPH7           16-bit pointer: glyph shown in VRAM column 7
 $8C      2      PTR_GLYPH8           16-bit pointer: glyph shown in VRAM column 8
@@ -33,10 +33,10 @@ $02E0 - $02E1          2   RUNAD                vector
 Start - End     Size (B)   Segment / Name       Type
 --------------------------------------------------------------------------------
 $0800 - $080A         11   CODE                 code
-$080B - $1F23       5913   ENGINE               code
-[ FREE SPACE: $1F24 - $27FF (2268 bytes) ]
-$2800 - $3C62       5219   CODE                 code
-[ FREE SPACE: $3C63 - $3FFF (925 bytes) ]
+$080B - $1F13       5897   ENGINE               code
+[ FREE SPACE: $1F14 - $27FF (2284 bytes) ]
+$2800 - $3C63       5220   CODE                 code
+[ FREE SPACE: $3C64 - $3FFF (924 bytes) ]
 $4000 - $5B67       7016   VRAM                 data
 [ FREE SPACE: $5B68 - $5BFF (152 bytes) ]
 $5C00 - $5FFF       1024   FONT                 data
@@ -52,8 +52,8 @@ $9A00 - $A155       1878   CMC_PLAYER_ADDR      code
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   36700 bytes
-Total Free RAM:   10404 bytes (22.1% free headroom)
+Total RAM Used:   36685 bytes
+Total Free RAM:   10419 bytes (22.1% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

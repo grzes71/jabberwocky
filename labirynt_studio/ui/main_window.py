@@ -3,14 +3,14 @@
 from pathlib import Path
 from typing import Optional
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
-    QDockWidget, QToolBar, QStatusBar, QLabel, QComboBox, QFileDialog, 
+    QMainWindow, QWidget, QScrollArea,
+    QDockWidget, QToolBar, QLabel, QComboBox, QFileDialog,
     QMessageBox, QInputDialog
 )
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QUndoStack, QActionGroup
+from PySide6.QtGui import QAction, QKeySequence, QUndoStack, QActionGroup
 from PySide6.QtCore import Qt
 
-from ..model.models import Project, Screen, ObjectInstance, Labyrinth
+from ..model.models import Project, Screen, ObjectInstance
 from ..rendering.charset import Charset
 from ..rendering.palette import AtariPalette
 from ..rendering.renderer import AtariRenderer

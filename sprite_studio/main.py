@@ -7,12 +7,12 @@ from typing import Optional, Union, List
 
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QMenuBar, QMenu, QFileDialog, QMessageBox, QScrollArea, QDialog,
+    QFileDialog, QMessageBox, QScrollArea, QDialog,
     QLineEdit, QComboBox, QFormLayout, QDialogButtonBox, QLabel
 )
 from PySide6.QtGui import QAction, QKeySequence
 
-from sprite_studio.models import Project, Sprite, Animation, Frame
+from sprite_studio.models import Project, Sprite, Frame
 from sprite_studio.io import load_project, save_project
 from sprite_studio.validation import validate_project
 from sprite_studio.history import HistoryManager, Command

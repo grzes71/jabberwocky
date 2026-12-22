@@ -12,14 +12,14 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
-from typing import Dict, List, Tuple
+from typing import Iterator, List, Optional, Tuple, Dict
 
 # Zapewnienie dostępu do pakietu labirynt_studio niezależnie od cwd
 _root = Path(__file__).resolve().parent.parent
 if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
 
-from labirynt_studio.model.packing import unpack_xy, SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
+from labirynt_studio.model.packing import SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
 from labirynt_studio.io.objects_loader import ObjectsLibrary
 from labirynt_studio.io.project_io import load_project_from_yaml
 from labirynt_studio.model.models import Project, Screen, ObjectDefinition
@@ -27,33 +27,27 @@ from labirynt_studio.model.models import Project, Screen, ObjectDefinition
 SCREEN_VRAM_SIZE = SCREEN_WIDTH_CHARS * SCREEN_HEIGHT_CHARS  # 40 * 11 = 440 bytes
 
 
-def bake_screen_vram(screen: Screen, objects_lib: ObjectsLibrary) -> bytearray:
-    """Pre-renders a 440-byte VRAM character matrix for a given screen."""
-    vram = bytearray(SCREEN_VRAM_SIZE)  # filled with 0 (empty background)
-
+def _visible_tiles(screen: Screen, objects_lib: ObjectsLibrary) -> Iterator[Tuple[int, int, ObjectDefinition]]:
+    """Yields (buffer offset, tile, object) in drawing order, exactly as bake_screen in scenes/game.asm:
+    empty tiles are transparent and parts beyond the right or bottom edge are clipped.
+    """
     for inst in screen.objects:
         obj_def = objects_lib.get_by_code(inst.code)
         if not obj_def:
             continue
+        width = obj_def.size.width
+        for idx, tile in enumerate(obj_def.tiles[:width * obj_def.size.height]):
+            x = inst.x + idx % width
+            y = inst.y + idx // width
+            if tile & 0xFF and x < SCREEN_WIDTH_CHARS and y < SCREEN_HEIGHT_CHARS:
+                yield y * SCREEN_WIDTH_CHARS + x, tile & 0xFF, obj_def
 
-        w = obj_def.size.width
-        h = obj_def.size.height
-        tiles = obj_def.tiles
 
-        tile_idx = 0
-        for dy in range(h):
-            target_y = inst.y + dy
-            if target_y >= SCREEN_HEIGHT_CHARS:
-                break
-            for dx in range(w):
-                target_x = inst.x + dx
-                if target_x >= SCREEN_WIDTH_CHARS:
-                    break
-                if tile_idx < len(tiles):
-                    offset = target_y * SCREEN_WIDTH_CHARS + target_x
-                    vram[offset] = tiles[tile_idx] & 0xFF
-                tile_idx += 1
-
+def bake_screen_vram(screen: Screen, objects_lib: ObjectsLibrary) -> bytearray:
+    """Pre-renders a 440-byte VRAM character matrix for a given screen."""
+    vram = bytearray(SCREEN_VRAM_SIZE)  # filled with 0 (empty background)
+    for offset, tile, _ in _visible_tiles(screen, objects_lib):
+        vram[offset] = tile
     return vram
 
 
@@ -65,41 +59,11 @@ def bake_screen_blocking(screen: Screen, objects_lib: ObjectsLibrary) -> bytearr
     Empty/transparent tiles (tile == 0) and non-blocking/non-interactive/non-secret objects remain 0.
     """
     blocking = bytearray(SCREEN_VRAM_SIZE)
-
-    for inst in screen.objects:
-        obj_def = objects_lib.get_by_code(inst.code)
-        if not obj_def:
-            continue
-        is_blocking = obj_def.flags.blocking
-        is_interactive = obj_def.flags.interactive
-        is_secret = obj_def.flags.secret
-        if not is_blocking and not is_interactive and not is_secret:
-            continue
-
-        w = obj_def.size.width
-        h = obj_def.size.height
-        tiles = obj_def.tiles
-
-        mask_val = (0x01 if is_blocking else 0) | \
-                   (0x02 if is_interactive else 0) | \
-                   (0x04 if is_secret else 0)
-
-        tile_idx = 0
-        for dy in range(h):
-            target_y = inst.y + dy
-            if target_y >= SCREEN_HEIGHT_CHARS:
-                break
-            for dx in range(w):
-                target_x = inst.x + dx
-                if target_x >= SCREEN_WIDTH_CHARS:
-                    break
-                if tile_idx < len(tiles):
-                    tile = tiles[tile_idx] & 0xFF
-                    if tile != 0:
-                        offset = target_y * SCREEN_WIDTH_CHARS + target_x
-                        blocking[offset] |= mask_val
-                tile_idx += 1
-
+    for offset, _, obj_def in _visible_tiles(screen, objects_lib):
+        flags = obj_def.flags
+        blocking[offset] |= (0x01 if flags.blocking else 0) | \
+                            (0x02 if flags.interactive else 0) | \
+                            (0x04 if flags.secret else 0)
     return blocking
 
 

@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; ENGINE/LEVEL_NAME.ASM — Centered Labyrinth Name Screen (ANTIC Mode 2)
 ; Target: Atari 800XL / 65XE (MOS 6502, MADS syntax)
-; Placed in High RAM ($7800+) to preserve CODE segment headroom.
+; Placed in low RAM (LOW_CODE_ADDR segment) to preserve CODE segment headroom.
 ;
 ; Displays the labyrinth name (from world/project.yaml) centered horizontally
 ; on a single ANTIC Mode 2 text line, centered vertically on screen.
@@ -42,7 +42,7 @@ level_name_speed        dta 0
     sta NMIEN                   ; Disable interrupts (no DLI, no VBL)
     jsr disable_pmg
 
-    ; 2. Use default text font ($7000)
+    ; 2. Use default text font (FONT_ADDR)
     lda #>FONT_ADDR
     sta CHBASE
     sta CHBAS

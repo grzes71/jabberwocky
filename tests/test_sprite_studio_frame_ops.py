@@ -2,7 +2,6 @@ import sys
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from sprite_studio.models import Sprite, Frame
 from sprite_studio.main import MainWindow
 
 

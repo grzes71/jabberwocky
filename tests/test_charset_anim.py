@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import re
-from typing import Dict, List
+from typing import Dict
 import pytest
 from py65.devices.mpu6502 import MPU
 

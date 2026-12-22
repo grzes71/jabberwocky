@@ -1,16 +1,12 @@
-import tempfile
-from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from sprite_studio.models import Frame, Sprite, Project
+from sprite_studio.models import Sprite, Project
 from sprite_studio.validation import validate_project
 from sprite_studio.io import save_project, load_project
 from sprite_studio.image_import import (
     compute_slice_ranges,
     load_image,
-    slice_image,
-    convert_frame_to_binary,
     import_raster_frames,
     ImageImportError,
 )
@@ -395,7 +391,6 @@ def qapp():
 class TestImageImportDialogUI:
     def test_dialog_lifecycle_and_controls(self, qapp, tmp_path):
         from sprite_studio.widgets.import_dialog import ImageImportDialog
-        from PySide6.QtWidgets import QDialog
 
         img_path = tmp_path / "ui_test.png"
         img = Image.new("RGB", (32, 48), (200, 200, 200))

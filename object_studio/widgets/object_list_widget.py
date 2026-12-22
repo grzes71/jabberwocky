@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QMenu, QComboBox, QLabel
 )
 from PySide6.QtCore import Signal, Qt, QSize
-from PySide6.QtGui import QAction, QIcon, QPixmap, QImage, QColor
+from PySide6.QtGui import QIcon, QPixmap, QImage, QColor
 from ..models import Project, ObjectDefinition
 from ..charset import Charset
 from ..settings import DEFAULT_COLORS

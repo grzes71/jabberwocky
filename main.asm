@@ -9,17 +9,14 @@
 ; ---- Memory Map Equates ----
 LOW_CODE_ADDR   = $0800             ; Auxiliary engines & data in Low RAM ($0800-$1FFF)
 CODE_ADDR       = $2800             ; Starts after PMG ($2000-$27FF)
-DLIST_ADDR      = $6610             ; Display lists (316 B, $6610-$674B, after BLOCKING_VRAM)
+DLIST_ADDR      = $6610             ; Display lists (after the status bar)
 VRAM_ADDR       = $4000
 STUB_VRAM       = $B000             ; Dedicated 960-byte text buffer ($B000-$B3BF) for Intro, Level Name, Game Over
 GAME_ACTION_VRAM   = $6000            ; 1056-byte action playfield Mirror Ring Buffer ($6000-$641F, 11 lines Antic 5 x 96 B)
-RING_ACTION_VRAM   = GAME_ACTION_VRAM ; Alias for mirror ring buffer
 ACTION_ROW_STRIDE  = 96               ; 96 bytes per row in mirror ring buffer (48 primary + 48 duplicate mirror)
 ACTION_TOP_SCANLINE = 42              ; First scanline (= PMG buffer index) of the action playfield:
                                       ; 8 (ANTIC start) + 24 blank + 8 status line + 2 blank
-GAME_ACTION_VRAM_B = $6400            ; Deprecated alias for backwards compatibility
 GAME_STATUS_VRAM   = $6420            ; 80-byte status bar ($6420-$646F, 2 lines Antic 2)
-BLOCKING_VRAM      = $6400            ; Deprecated alias for legacy blocking grid equate
 FONT_ADDR          = $5C00             ; 1024-byte font ($5C00-$5FFF, 1KB aligned)
 GAME_FONT_ADDR     = $6800             ; 1024-byte action playfield font ($6800-$6BFF, 1KB aligned)
 WORLD_DATA_ADDR    = $6C00             ; World data (screens, labyrinths, objects, starts at $6C00)

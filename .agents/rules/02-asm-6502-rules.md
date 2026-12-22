@@ -11,7 +11,7 @@ trigger: always_on
 - **Syntax:** MADS only — `$` for hex, `%` for binary, `icl` includes, `org`, `dta`, `.proc`/`.endp`, `@local` and `?temp` labels.
 
 ## 2. Hardware & Memory Boundaries
-- **Zero Page:** `$00`–`$7F` belong to the OS. Declare user variables ONLY in `zeropage.asm`, within `$80`–`$FF` (today `$80`–`$89` are used, `$8A`–`$FF` are free). Keep 16-bit pointers 2-byte aligned.
+- **Zero Page:** `$00`–`$7F` belong to the OS. Declare user variables ONLY in `zeropage.asm`, within `$80`–`$FF` (current usage: section 1 of `docs/memory_map.txt`; `PTR_GLYPH7`–`PTR_GLYPH9` belong to the VBI). Keep 16-bit pointers 2-byte aligned.
 - **No Magic Numbers:** Never hardcode hardware addresses inside logic. Use the equates from `hardware.asm` (`WSYNC`, `PORTB`, `HSCROL`, `VDSLST`, `NMIEN`, `COLOR0`–`COLOR4`, `COLPF0`–`COLPF3`, `CHBASE`, `GPRIOR`, `STRIG0`, `RTCLOK`, `SETVBV`, …).
 - **ROM banking:** OS ROM stays enabled (`PORTB` bit 0); BASIC ROM is disabled by `disable_basic` (`PORTB` bit 1). Never use `$C000`–`$DFFF` as RAM.
 - **ANTIC 1 KB Rule:** A Display List must NEVER cross a 1 KB boundary without an explicit `JVB` or `LMS`, and `LMS` targets must keep the alignment used by the existing display lists.

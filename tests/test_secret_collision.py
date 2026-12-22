@@ -384,8 +384,8 @@ def test_add_shot_1(labels: Dict[str, int], clean_mpu: MPU):
     assert mpu.memory[shots_addr] == 99
 
 
-def test_increase_energy_100(labels: Dict[str, int], clean_mpu: MPU):
-    """Test increase_energy_100 advances energy by 100 sub-steps across blocks."""
+def test_increase_energy_n(labels: Dict[str, int], clean_mpu: MPU):
+    """Test increase_energy_n advances energy by 100 sub-steps across blocks."""
     mpu = clean_mpu
     counter_full = labels["COUNTER_FULL"]
     counter_eight = labels["COUNTER_EIGHT"]
@@ -396,7 +396,8 @@ def test_increase_energy_100(labels: Dict[str, int], clean_mpu: MPU):
     mpu.memory[labels["DRAGON_DYING"]] = 0
     mpu.memory[labels["GAME_OVER_REASON"]] = 0
 
-    run_subroutine(mpu, labels["INCREASE_ENERGY_100"])
+    mpu.a = 100
+    run_subroutine(mpu, labels["INCREASE_ENERGY_N"])
     # 100 steps from (20, 86):
     # 4 steps to finish block 20 -> block 21 at 90 (96 steps remaining)
     # 96 / 8 = 12 full blocks -> block 21 + 12 = block 33 at 90

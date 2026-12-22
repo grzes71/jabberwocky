@@ -1,16 +1,15 @@
 """Panel boczny z listą obiektów, wyszukiwarką, filtrem tagów oraz podglądem właściwości."""
 
-from typing import Optional, List
+from typing import Optional
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QComboBox, 
-    QListWidget, QListWidgetItem, QLabel, QGroupBox, QScrollArea, QSplitter
+    QWidget, QVBoxLayout, QLineEdit, QComboBox,
+    QListWidget, QListWidgetItem, QLabel, QGroupBox, QSplitter
 )
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt, Signal, QSize
 
 from ..io.objects_loader import ObjectsLibrary
 from ..rendering.renderer import AtariRenderer
-from ..model.models import ObjectDefinition
 
 
 class PaletteWidget(QWidget):

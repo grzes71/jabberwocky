@@ -1,11 +1,10 @@
 import subprocess
 import sys
 from pathlib import Path
-import pytest
 
-from labirynt_studio.model.models import Project, Screen, ObjectInstance, ObjectDefinition, ObjectSize, ObjectFlags
+from labirynt_studio.model.models import Screen, ObjectInstance, ObjectDefinition, ObjectSize, ObjectFlags
 from labirynt_studio.io.objects_loader import ObjectsLibrary
-from scripts.labirynt_builder import bake_screen_vram, bake_screen_blocking, SCREEN_VRAM_SIZE, generate_world_asm
+from scripts.labirynt_builder import bake_screen_vram, bake_screen_blocking, SCREEN_VRAM_SIZE
 
 
 def test_bake_screen_vram_accuracy():
@@ -178,3 +177,21 @@ PF3_INV:
     assert "world_color_pf2     dta 155" in content
     assert "world_color_pf3     dta 210" in content
 
+
+def test_empty_tiles_are_transparent_and_clipped_rows_stay_aligned():
+    """Puste kafle nie zasłaniają obiektów pod spodem, a obcięcie prawej krawędzi nie przesuwa wierszy."""
+    lib = ObjectsLibrary()
+    for code, tiles in ((4, [51, 52, 83, 84]), (5, [0, 60, 61, 0])):
+        lib.by_code[code] = ObjectDefinition(
+            id=f"TEST_{code}", code=code, size=ObjectSize(width=2, height=2),
+            flags=ObjectFlags(blocking=True), tiles=tiles)
+
+    overlapping = Screen(id="OVERLAP", objects=[ObjectInstance(code=4, x=4, y=2), ObjectInstance(code=5, x=4, y=2)])
+    vram = bake_screen_vram(overlapping, lib)
+    assert [vram[84], vram[85], vram[124], vram[125]] == [51, 60, 61, 84]
+
+    clipped = Screen(id="CLIPPED", objects=[ObjectInstance(code=4, x=39, y=2)])
+    vram = bake_screen_vram(clipped, lib)
+    assert [vram[2 * 40 + 39], vram[3 * 40 + 39]] == [51, 83]
+    blocking = bake_screen_blocking(clipped, lib)
+    assert [i for i, flag in enumerate(blocking) if flag] == [2 * 40 + 39, 3 * 40 + 39]

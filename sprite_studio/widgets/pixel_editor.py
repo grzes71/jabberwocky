@@ -4,8 +4,8 @@ from typing import Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QSlider, QHBoxLayout, QLabel, QPushButton, QComboBox, QButtonGroup
 )
-from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QKeyEvent
-from PySide6.QtCore import Qt, Signal, QRect
+from PySide6.QtGui import QPainter, QColor, QPen, QKeyEvent
+from PySide6.QtCore import Qt, Signal
 
 from sprite_studio.models import Frame
 from sprite_studio.palette import get_atari_rgb, mix_atari_colors
