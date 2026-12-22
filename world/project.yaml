@@ -4,6 +4,7 @@ resources:
   objects: objects.yaml
   colors: colors.yaml
   charset: game.fnt
+  enemies: ../sprites/enemies-2bit.sprite.json
 screens:
 - id: FOREST_01
   objects:
@@ -2662,6 +2663,10 @@ labyrinths:
   - FOREST_07
   - FOREST_08
   - FOREST_09
+  enemies:
+  - position: 7
+    enemy: 1
+    speed: slow
 - id: LEVEL_02
   name: 'LEVEL 2 : Brillig Village'
   screens:
