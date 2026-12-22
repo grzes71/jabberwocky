@@ -271,7 +271,7 @@ level_name_speed        dta 0
     lda pal_action_dragon
     sta PCOLR0
     sta COLPM0
-    lda pal_action_p1
+    lda pal_action_dragon2
     sta PCOLR1
     sta COLPM1
     lda pal_action_p2
@@ -285,15 +285,17 @@ level_name_speed        dta 0
     lda #>PM_ADDR
     sta PMBASE
 
-    ; Configure Player 0 hardware (Dragon)
+    ; Configure Player 0 and 1 hardware (Dragon)
     lda #DRAGON_START_X
     sta dragon_x
     sta HPOSP0
+    sta HPOSP1
     lda #0
     sta SIZEP0
+    sta SIZEP1
 
-    ; Priority: Player 0 in front of ALL playfield colors + 5th player mode for missiles ($11)
-    lda #$11
+    ; Players in front of ALL playfield colors, 5th player for missiles, mixed dragon colors
+    lda #PRIOR_ACTION
     sta GPRIOR
     sta PRIOR
 
@@ -314,7 +316,7 @@ level_name_speed        dta 0
     lda #7                      ; Type 7 = Deferred VBLANK
     jsr SETVBV
 
-    ; Re-render dragon sprite into Player 0 buffer
+    ; Re-render dragon sprite into Player 0 and 1 buffers
     jsr render_dragon
 
     ; Enable playfield DMA + single-line PMG + Player DMA + Missile DMA (%00111110 = $3E)

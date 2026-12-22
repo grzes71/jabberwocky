@@ -56,7 +56,7 @@ Projekt łączy tradycyjne programowanie w asemblerze 6502 (MADS) z nowoczesnym 
   - Płynne wstrzykiwanie kolejnych ekranów zdefiniowanych w labiryncie kolumna po kolumnie.
   - Ogon wygaszający (tail mode) po ostatnim ekranie poziomu i automatyczne przejście do kolejnego labiryntu z nakładką nazwy (`engine/level_name.asm`).
 - **Animacja i fizyka sprajtów PMG (Player/Missile Graphics)**:
-  - Wieloklatkowy sprajt smoka Jabberwocky (Player 0) z akumulatorem fazy 16-bit (format 8.8) zapewniającym płynne machanie skrzydłami skorelowane z prędkością lotu.
+  - Wieloklatkowy dwukolorowy sprajt smoka Jabberwocky (nałożone Player 0 i Player 1, trzeci kolor z OR w GTIA; klatki i kolory z `sprites/jabberwocky-2bit.sprite.json`) z akumulatorem fazy 16-bit (format 8.8) zapewniającym płynne machanie skrzydłami skorelowane z prędkością lotu.
   - Fizyka ruchu pionowego i poziomego w arytmetyce stałoprzecinkowej (prędkość, akceleracja, hamowanie, inercja).
   - Zianie ogniem oparte na pociskach PMG (tryb 5th player, `GPRIOR = $11`, `COLPF3`), 8-klatkowa animacja rozszerzania i zwijania jęzora ognia z dedykowanymi efektami dźwiękowymi POKEY.
   - Pasek energii smoka ze stałoprzecinkowym przelicznikiem Bresenhama, automatyczną detekcją PAL/NTSC i zabezpieczeniem przed wyczerpaniem tuż po respawnie.

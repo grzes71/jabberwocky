@@ -36,7 +36,7 @@ IMG_TITLE      := img/title.png
 TITLE_BIN      := $(GEN_DIR)/title.bin
 CONVERT_SCRIPT := scripts/convert_image.py
 
-SPRITE_JSON    := sprites/jabberwocky.json
+SPRITE_JSON    := sprites/jabberwocky-2bit.sprite.json
 DRAGON_ASM     := $(GEN_DIR)/dragon_sprite.asm
 SPRITE_SCRIPT  := scripts/compile_sprites.py
 

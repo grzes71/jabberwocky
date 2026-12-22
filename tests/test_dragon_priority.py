@@ -30,28 +30,29 @@ def clean_mpu(project_root: Path) -> MPU:
 
 
 def test_game_init_sets_dragon_foreground_priority(clean_mpu: MPU, labels: Dict[str, int]):
-    """Verify that game_init configures PRIOR = $11 (bit 0 = 1: P0..3 > PF0..3 > BAK; bit 4 = 1: 5th player)."""
+    """Verify that game_init configures PRIOR = $31 (bit 0 = 1: P0..3 > PF0..3 > BAK; bit 4 = 1: 5th player; bit 5 = 1: color mixing)."""
     mpu = clean_mpu
 
     # Run game_init
     run_subroutine(mpu, labels["GAME_INIT"])
 
-    # GPRIOR shadow and hardware PRIOR must both be $11
+    # GPRIOR shadow and hardware PRIOR must both be $31
     # Bit 0 ($01): Players in front of all playfield colors
     # Bit 4 ($10): 5th player mode for missiles
     # Bit 3 ($08): MUST BE 0 (no playfield priority over dragon)
     gprior_val = mpu.memory[labels["GPRIOR"]]
     prior_val = mpu.memory[labels["PRIOR"]]
 
-    assert gprior_val == 0x11, f"GPRIOR must be 0x11, got {gprior_val:#04x}"
-    assert prior_val == 0x11, f"PRIOR must be 0x11, got {prior_val:#04x}"
+    assert gprior_val == 0x31, f"GPRIOR must be 0x31, got {gprior_val:#04x}"
+    assert prior_val == 0x31, f"PRIOR must be 0x31, got {prior_val:#04x}"
     assert (prior_val & 0x01) == 0x01, "Bit 0 must be set (Players > Playfield)"
     assert (prior_val & 0x08) == 0x00, "Bit 3 must be clear (Playfield must NOT cover dragon)"
     assert (prior_val & 0x10) == 0x10, "Bit 4 must be set (5th player mode for missiles)"
+    assert (prior_val & 0x20) == 0x20, "Bit 5 must be set (overlapping players mix their colors)"
 
 
 def test_dli_game_action_ensures_dragon_foreground_priority(clean_mpu: MPU, labels: Dict[str, int]):
-    """Verify that dli_game_action explicitly sets PRIOR = $11 for the action area."""
+    """Verify that dli_game_action explicitly sets PRIOR = $31 for the action area."""
     mpu = clean_mpu
 
     # Dirty PRIOR with an inverted priority
@@ -70,15 +71,15 @@ def test_dli_game_action_ensures_dragon_foreground_priority(clean_mpu: MPU, labe
         steps += 1
 
     prior_val = mpu.memory[labels["PRIOR"]]
-    assert prior_val == 0x11, f"dli_game_action must set PRIOR to 0x11, got {prior_val:#04x}"
+    assert prior_val == 0x31, f"dli_game_action must set PRIOR to 0x31, got {prior_val:#04x}"
 
 
 def test_dli_game_bottom_sets_status_bar_priority(clean_mpu: MPU, labels: Dict[str, int]):
     """Verify that dli_game_bottom sets PRIOR = $09 for the status bar overlay."""
     mpu = clean_mpu
 
-    # Ensure PRIOR was initially $11 (action area)
-    mpu.memory[labels["PRIOR"]] = 0x11
+    # Ensure PRIOR was initially $31 (action area)
+    mpu.memory[labels["PRIOR"]] = 0x31
 
     # Push fake return address and status for RTI
     mpu.sp = 0xFD

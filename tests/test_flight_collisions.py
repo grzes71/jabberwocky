@@ -65,7 +65,7 @@ def place_tile(flight: Flight, col: int, row: int, char: int, blocking: bool) ->
 
 @pytest.fixture
 def clear_sky(world: World) -> Flight:
-    """Empty playfield, dragon with spread wings (frame 7) rendered at a known height."""
+    """Empty playfield, ready for a test shape drawn by `draw_dragon`."""
     flight = Flight(0, world)
     vram = flight.labels["GAME_ACTION_VRAM"]
     flight.mem[vram:vram + 11 * 96] = bytes(11 * 96)
@@ -83,6 +83,8 @@ def draw_dragon(flight: Flight, y: int, shape_lines: range) -> None:
     flight.mem[player:player + 256] = bytes(256)
     flight["DRAGON_Y"] = y
     flight.mem[flight.labels["ANIM_PHASE"] + 1] = 7
+    flight.mem[flight.labels["DRAGON_FRAME_MIN_Y"] + 7] = 0     # Bounds of the test shape, not of
+    flight.mem[flight.labels["DRAGON_FRAME_MAX_Y"] + 7] = 23    # the sprite in the current assets
     for line in shape_lines:
         flight.mem[player + y + line] = 0x0F
 

@@ -17,7 +17,7 @@ from typing import List
 
 @dataclass
 class SpriteFrame:
-    """Single 2D frame containing binary pixel strings."""
+    """Single 2D frame: pixel strings of '0'..'3' (bit 0 = first player, bit 1 = second player)."""
 
     pixels: List[str] = field(default_factory=list)
 
@@ -32,6 +32,7 @@ class SpriteData:
     color: int
     frame_duration: int
     frames: List[SpriteFrame] = field(default_factory=list)
+    color2: int = 0
 
 
 def load_sprite_json(json_path: Path) -> SpriteData:
@@ -50,6 +51,7 @@ def load_sprite_json(json_path: Path) -> SpriteData:
     width = int(s0.get("width", 8))
     height = int(s0.get("height", 21))
     color = int(s0.get("color", 0))
+    allowed = "0123" if int(s0.get("color_mode", 2)) == 4 else "01"
     anim = s0.get("animation", {})
     frame_duration = int(anim.get("frame_duration", 5))
 
@@ -70,9 +72,9 @@ def load_sprite_json(json_path: Path) -> SpriteData:
                 raise ValueError(
                     f"Frame {f_idx} line {line_idx} width mismatch: expected {width}, got {len(line_str)}"
                 )
-            if not all(c in "01" for c in line_str):
+            if not all(c in allowed for c in line_str):
                 raise ValueError(
-                    f"Frame {f_idx} line {line_idx} contains non-binary characters: {line_str}"
+                    f"Frame {f_idx} line {line_idx} contains invalid characters (allowed: {allowed}): {line_str}"
                 )
         frames.append(SpriteFrame(pixels=[str(l).strip() for l in pixel_lines]))
 
@@ -83,7 +85,13 @@ def load_sprite_json(json_path: Path) -> SpriteData:
         color=color,
         frame_duration=frame_duration,
         frames=frames,
+        color2=int(s0.get("color2", 0)),
     )
+
+
+def player_rows(frame: SpriteFrame, player: int) -> List[str]:
+    """Binary rows of one of the two overlapping players (0 or 1)."""
+    return ["".join(str(int(c) >> player & 1) for c in line) for line in frame.pixels]
 
 
 def generate_mads_assembly(sprite: SpriteData, prefix: str = "dragon") -> str:
@@ -99,14 +107,17 @@ def generate_mads_assembly(sprite: SpriteData, prefix: str = "dragon") -> str:
         f"{prefix.upper()}_SPRITE_H     = {sprite.height}",
         f"{prefix.upper()}_FRAME_COUNT  = {len(sprite.frames)}",
         f"{prefix.upper()}_DEFAULT_DUR  = {sprite.frame_duration}",
+        f"{prefix.upper()}_COLOR_1       = ${sprite.color:02X}",
+        f"{prefix.upper()}_COLOR_2       = ${sprite.color2:02X}",
         "",
+        "; Each frame: SPRITE_H bytes of the first player, then SPRITE_H bytes of the second one",
     ]
 
-    # Generate each frame as consecutive byte lines
     for i, frame in enumerate(sprite.frames):
         lines.append(f"{prefix}_frame_{i}")
-        for pixel_line in frame.pixels:
-            lines.append(f"    dta %{pixel_line}")
+        for player in (0, 1):
+            for pixel_line in player_rows(frame, player):
+                lines.append(f"    dta %{pixel_line}")
         lines.append("")
 
     # Generate Structure-of-Arrays (SoA) Frame Address Lookup Tables
@@ -125,7 +136,7 @@ def generate_mads_assembly(sprite: SpriteData, prefix: str = "dragon") -> str:
     min_ys: List[int] = []
     max_ys: List[int] = []
     for frame in sprite.frames:
-        non_zero = [i for i, line in enumerate(frame.pixels) if "1" in line]
+        non_zero = [i for i, line in enumerate(frame.pixels) if line.strip("0")]
         if non_zero:
             min_ys.append(non_zero[0])
             max_ys.append(non_zero[-1])
@@ -151,7 +162,7 @@ def main() -> int:
     parser.add_argument(
         "-i", "--input",
         required=True,
-        help="Input JSON file (e.g. sprites/jabberwocky.json)",
+        help="Input JSON file (e.g. sprites/jabberwocky-2bit.sprite.json)",
     )
     parser.add_argument(
         "-o", "--output",

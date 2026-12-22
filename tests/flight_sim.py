@@ -2,8 +2,8 @@
 
 Each simulated TV frame runs the real 6502 code in hardware order:
 ``vblank_game`` (VBI) -> ``game_run`` (main loop) -> display.  The display step rebuilds
-what ANTIC/GTIA would show from RAM (display list LMS, HSCROL, charset, Player 0 buffer)
-and latches P0PF, so tests compare the engine's verdict with the pixels the player sees.
+what ANTIC/GTIA would show from RAM (display list LMS, HSCROL, charset, Player 0 and 1
+buffers) and latches the dragon contacts, so tests compare the engine's verdict with the pixels the player sees.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def load_xex(path: Path) -> bytearray:
 
 @dataclass(frozen=True)
 class Pixel:
-    """One Player 0 pixel lying on a visible playfield pixel."""
+    """One dragon pixel lying on a visible playfield pixel."""
 
     cell: Cell
     color: int                  # 0..3 = PF0..PF3
@@ -175,15 +175,16 @@ class Flight:
         return scanline
 
     def pixels(self) -> List[Pixel]:
-        """Overlap of Player 0 with the currently displayed playfield."""
+        """Overlap of the dragon (Players 0 and 1) with the currently displayed playfield."""
         mem = self.mem
         hscrol = self["HSCROL_FINE"]
         lms = self.labels["DLIST_GAME_ACTION_LMS"]
         font = self.labels["GAME_FONT_ADDR"]
-        player = self.labels["P0_ADDR"]
+        player0, player1 = self.labels["P0_ADDR"], self.labels["P1_ADDR"]
         result: List[Pixel] = []
         for line in range(ROWS * ROW_HEIGHT):
-            shape = mem[player + self.action_top + line]
+            scanline = self.action_top + line
+            shape = mem[player0 + scanline] | mem[player1 + scanline]
             if not shape:
                 continue
             row, glyph_line = line // ROW_HEIGHT, line % ROW_HEIGHT // 2
@@ -256,7 +257,8 @@ def draw_solid_dragon(memory: bytearray, labels: Dict[str, int]) -> None:
     first = top + memory[labels["DRAGON_FRAME_MIN_Y"] + phase]
     last = top + memory[labels["DRAGON_FRAME_MAX_Y"] + phase]
     player = labels["P0_ADDR"]
-    memory[player:player + 256] = bytes(256)
+    for buffer in (player, labels["P1_ADDR"]):
+        memory[buffer:buffer + 256] = bytes(256)
     memory[player + first:player + last + 1] = b"\xff" * (last + 1 - first)
 
 

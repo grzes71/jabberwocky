@@ -30,7 +30,7 @@
   | Target | What it does |
   | --- | --- |
   | `make` / `make all` | `jabberwocky.xex` + `check_memory` (no tests) |
-  | `make assets` | `img/title.png` → `gen/title.bin` (ANTIC F, 320×175); `sprites/jabberwocky.json` → `gen/dragon_sprite.asm`; `texts/*.txt` → `gen/{intro,title_scroll,game_over_fail,game_over_success}_text.asm`; `music/music.sap` → `gen/music.cmc` (relocated to `$9000`) |
+  | `make assets` | `img/title.png` → `gen/title.bin` (ANTIC F, 320×175); `sprites/jabberwocky-2bit.sprite.json` → `gen/dragon_sprite.asm`; `texts/*.txt` → `gen/{intro,title_scroll,game_over_fail,game_over_success}_text.asm`; `music/music.sap` → `gen/music.cmc` (relocated to `$9000`) |
   | `make data` | `world/*.yaml` → `gen/world_data.asm` + `gen/world_obj_tiles.asm`; `chars/rotated.json` → `gen/rotated_chars_{global,proc}.asm`; `chars/animated.json` → `gen/animated_chars.asm` (charset base `$6800`) |
   | `make xex` | MADS assembly of `main.asm` → `jabberwocky.xex`, `gen/jabberwocky.lst`, `gen/jabberwocky.lab` |
   | `make check_memory` | `scripts/generate_memory_map.py` → `docs/memory_map.txt` + `.json` (non-zero exit on overlap) |
@@ -79,7 +79,7 @@
 | `scenes/` | `title.asm`, `intro.asm` (DLI), `game.asm` (physics, HSCROL ring buffer, screen streaming), `gameover.asm`, `top_scores.asm`, `text_utils.asm` |
 | `world/` | **SSOT**: `project.yaml` (screens/labyrinths), `objects.yaml` (object catalog), `colors.yaml` (ANTIC 5 palettes) |
 | `chars/` | **SSOT**: `animated.json` (tile animation frames), `rotated.json` (rotated tile variants) |
-| `sprites/` | **SSOT**: `jabberwocky.json` (PMG sprite frames) |
+| `sprites/` | **SSOT**: `jabberwocky-2bit.sprite.json` (dragon: frames and colors of Players 0 and 1); the other files are not compiled into the game |
 | `texts/` | **SSOT**: `title.txt`, `scroll.txt`, `game_over_fail.txt`, `game_over_success.txt` |
 | `fonts/` | `text.fnt` (Polish diacritics, at `$5C00`), `game.fnt` (playfield tiles, at `$6800`) |
 | `img/`, `music/` | Source assets: `title.png` (→ ANTIC F), `music.sap` (→ CMC, relocated to `$9000`) |
@@ -87,7 +87,7 @@
 | `scripts/` | `labirynt_builder.py`, `compile_sprites.py`, `compile_texts.py`, `convert_image.py`, `extract_sap.py`, `gen_animated_charset.py`, `gen_rotated_charset.py`, `generate_memory_map.py`, `release_helper.py` |
 | `labirynt_studio/` | PySide6 screen/labyrinth editor → writes `world/project.yaml` |
 | `object_studio/` | PySide6 object catalog editor → writes `world/objects.yaml` |
-| `sprite_studio/` | PySide6 PMG sprite editor → writes `sprites/jabberwocky.json` |
+| `sprite_studio/` | PySide6 PMG sprite editor → writes `sprites/jabberwocky-2bit.sprite.json` |
 | `tests/` | pytest suite: py65 harnesses, tool/model tests, GUI model tests |
 | `docs/` | Generated `memory_map.txt`/`.json` + design notes/plans |
 | `.github/workflows/release.yml` | Semantic-release pipeline driven by `scripts/release_helper.py` |
@@ -103,7 +103,7 @@
   | Generator | Source | Output |
   | --- | --- | --- |
   | `scripts/labirynt_builder.py` | `world/project.yaml`, `world/objects.yaml`, `world/colors.yaml` | `gen/world_data.asm`, `gen/world_obj_tiles.asm` |
-  | `scripts/compile_sprites.py` | `sprites/jabberwocky.json` | `gen/dragon_sprite.asm` |
+  | `scripts/compile_sprites.py` | `sprites/jabberwocky-2bit.sprite.json` | `gen/dragon_sprite.asm` |
   | `scripts/compile_texts.py` | `texts/*.txt` | `gen/intro_text.asm`, `gen/title_scroll_text.asm`, `gen/game_over_fail_text.asm`, `gen/game_over_success_text.asm` |
   | `scripts/convert_image.py` | `img/title.png` | `gen/title.bin` |
   | `scripts/extract_sap.py` | `music/music.sap` | `gen/music.cmc` (target `$9000`) |
@@ -112,7 +112,7 @@
 
 - **Structure-of-Arrays (SoA):** multi-attribute data is emitted as parallel tables (`screens_coords_lo/hi`, `screens_codes_lo/hi`, …) so 6502 code indexes with `LDA table,X`. Never emit AoS records for engine tables.
 - **Build-time validation:** validate coordinates, collision flags, destroyed masks and pointer links in Python (pydantic models, `labirynt_studio/validation`) before writing ASM — a bad source must break `make data`, not the game.
-- **Editors write the SSOT:** `labirynt_studio` → `world/project.yaml`, `object_studio` → `world/objects.yaml`, `sprite_studio` → `sprites/jabberwocky.json`. Re-run `make all` after every editor save; manual SSOT edits require explicit user approval (see `rules/01-global-rules.md`).
+- **Editors write the SSOT:** `labirynt_studio` → `world/project.yaml`, `object_studio` → `world/objects.yaml`, `sprite_studio` → `sprites/jabberwocky-2bit.sprite.json`. Re-run `make all` after every editor save; manual SSOT edits require explicit user approval (see `rules/01-global-rules.md`).
 
 ---
 

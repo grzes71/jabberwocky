@@ -100,8 +100,8 @@ def test_object_counts_match_source_catalog(portal_data):
 
 
 def test_sprite_metadata_consistent_with_source(portal_data):
-    """Verify dragon sprite frame count and dimensions match sprites/jabberwocky.json."""
-    sprite_src = json.loads((PROJECT_ROOT / "sprites/jabberwocky.json").read_text(encoding="utf-8"))
+    """Verify dragon sprite frame count and dimensions match sprites/jabberwocky-2bit.sprite.json."""
+    sprite_src = json.loads((PROJECT_ROOT / "sprites/jabberwocky-2bit.sprite.json").read_text(encoding="utf-8"))
     sprite_rep = json.loads(portal_data["sprites.json"].read_text(encoding="utf-8"))
 
     s0 = sprite_src["sprites"][0]
@@ -115,6 +115,9 @@ def test_sprite_metadata_consistent_with_source(portal_data):
         assert len(f["row_bytes"]) == s0["height"]
         for row in f["pixels"]:
             assert len(row) == s0["width"]
+            assert set(row) <= {"0", *sprite_rep["pixel_colors"]}
+
+    assert (sprite_rep["color"], sprite_rep["color2"]) == (s0["color"], s0["color2"])
 
 
 def test_memory_segments_do_not_overlap(portal_data):

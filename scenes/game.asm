@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; SCENES/GAME.ASM — Main Gameplay Scene
 ; Target: 1 line ANTIC Mode 2 (Top Status) + 11 lines ANTIC Mode 5 (Action) + 1 line ANTIC Mode 2 (Bottom Status)
-; Sprite: Animated Jabberwocky dragon (Player 0) with 16-bit Phase Accumulator
+; Sprite: Animated Jabberwocky dragon (Players 0 and 1 overlapped) with 16-bit Phase Accumulator
 ; ==============================================================================
 
 ; --- System & OS Registers ---
@@ -11,10 +11,11 @@ ATRACT                  = $4D           ; OS Attract Mode timer ($4D)
 
 ; --- Dragon Configuration Constants ---
 DRAGON_START_X          = 64            ; Left side of action playfield
-DRAGON_START_Y          = 107           ; Centered vertically in ANTIC 5 (32..207, H=26)
+DRAGON_START_Y          = 107           ; Centered vertically in ANTIC 5 (32..207)
 DRAGON_MIN_Y            = 40            ; Top boundary (first scanline of ANTIC 5, below top status)
 DRAGON_MAX_Y            = 190           ; Bottom boundary (above bottom status)
-DRAGON_COLOR            = $C6           ; Dragon green (Hue $C, Lum 6)
+PRIOR_ACTION            = $31           ; Bit 0: players over playfield, bit 4: 5th player (missiles),
+                                        ; bit 5: overlapping players show the OR of their colors
 BOTTOM_BAR_P0_X         = 48            ; Left edge of normal playfield text (column 0)
 BOTTOM_BAR_M_X          = 120           ; Left edge of score last 2 digits (column 18)
 DRAGON_DEATH_TARGET_X   = 48            ; Left edge of visible screen reached on death
@@ -70,19 +71,22 @@ game_init
     lda #>PM_ADDR
     sta PMBASE
 
-    ; Configure Player 0 hardware
+    ; Configure Player 0 and 1 hardware (both layers of the dragon)
     lda #DRAGON_START_X
     sta HPOSP0
+    sta HPOSP1
     lda #0
     sta SIZEP0              ; Normal width (8 color clocks)
+    sta SIZEP1
     lda pal_action_dragon
     sta PCOLR0
     sta COLPM0
 
-    ; Priority: Player 0 in front of ALL playfield colors + 5th player mode for missiles ($11)
+    ; Priority: dragon in front of ALL playfield colors, 5th player mode for missiles, color mixing
     ; Bit 0 ($01): P0..3 > PF0..3 > BAK (dragon is always top foreground, covering all playfield colors)
     ; Bit 4 ($10): 5th player enable (missiles grouped with color from COLPF3)
-    lda #$11
+    ; Bit 5 ($20): where Players 0 and 1 overlap, GTIA shows COLPM0 OR COLPM1 (third dragon color)
+    lda #PRIOR_ACTION
     sta GPRIOR
     sta PRIOR
 
@@ -168,7 +172,7 @@ game_init
     sta COLBK
 
     ; Set fallback player/missile colors
-    lda pal_action_p1
+    lda pal_action_dragon2
     sta PCOLR1
     sta COLPM1
     lda pal_action_p2
@@ -221,8 +225,10 @@ game_init
     sta dragon_x
     lda #DRAGON_START_Y
     sta dragon_y
-    lda #DRAGON_COLOR
+    lda #DRAGON_COLOR_1
     sta pal_action_dragon
+    lda #DRAGON_COLOR_2
+    sta pal_action_dragon2
 
     ; Compute initial dragon energy frames (~30 seconds) based on PAL/NTSC
     jsr calc_energy_frames
@@ -249,7 +255,7 @@ game_init
     ; Initialize charset animations state
     jsr init_charset_animation
 
-    ; Initial render of dragon sprite into Player 0 buffer
+    ; Initial render of dragon sprite into Player 0 and 1 buffers
     jsr render_dragon
 
     ; Set initial DLI vector (points to top status bar handler)
@@ -606,7 +612,7 @@ game_run
     jsr update_secret_sound
     jsr update_bonus_sound
 
-    ; 5. Commit/render sprite to Player 0 buffer & missiles to M_ADDR
+    ; 5. Commit/render sprite to Player 0 and 1 buffers & missiles to M_ADDR
     jsr render_dragon
     jsr render_fire
     rts
@@ -695,16 +701,18 @@ vblank_anim_step
 .endp
 
 ; ==============================================================================
-; RENDER DRAGON — Clears previous 26 sprite lines and copies current frame to P0
+; RENDER DRAGON — Clears previous sprite lines and copies current frame to P0 and P1
 ; Synchronized with VBLANK at top of frame to prevent visual tearing
-; Uses frame pointer lookup tables to rapidly fetch 26-byte frame starting addresses
+; Uses frame pointer lookup tables to rapidly fetch frame starting addresses
+; Frame data: DRAGON_SPRITE_H bytes of Player 0, then DRAGON_SPRITE_H bytes of Player 1
 ; ==============================================================================
 render_dragon
-    ; Clear previous 26 lines in Player 0 RAM
+    ; Clear previous sprite lines in Player 0 and 1 RAM
     ldx dragon_prev_y
     lda #0
-    ldy #26                         ; Exactly 26 scanlines to clear
+    ldy #DRAGON_SPRITE_H
 @   sta P0_ADDR,x
+    sta P1_ADDR,x
     inx
     dey
     bne @-
@@ -725,7 +733,7 @@ render_dragon
     lda dragon_frame_tbl_hi,x
     sta PTR_SRC+1
 
-    ; Copy 26 bytes of current frame into P0_ADDR + dragon_y
+    ; Copy both layers of current frame into P0_ADDR / P1_ADDR + dragon_y
     ldx dragon_y
     stx dragon_prev_y               ; Update prev_y for next frame's erasure
     ldy #0
@@ -733,7 +741,14 @@ render_dragon
     sta P0_ADDR,x
     inx
     iny
-    cpy #26                         ; Exactly 26 bytes copied
+    cpy #DRAGON_SPRITE_H
+    bne @-
+    ldx dragon_y                    ; Second layer follows the first one (Y continues)
+@   lda (PTR_SRC),y
+    sta P1_ADDR,x
+    inx
+    iny
+    cpy #DRAGON_SPRITE_H * 2
     bne @-
 
 @keep_p_bot_overlay
@@ -1149,15 +1164,16 @@ dli_game_action
     lda #>GAME_FONT_ADDR        ; [2] (9) Action playfield character set
     sta CHBASE                  ; [4] (13)
 
-    ; Restore Player 0 hardware registers for dragon & disable P1/P2/P3 in action area
-    lda dragon_x                ; [4] (17) Player 0 position
+    ; Restore Player 0/1 hardware registers for dragon & disable P2/P3 in action area
+    ; (COLPM1 is still the one set by vblank_game: only dli_game_bottom changes it)
+    lda dragon_x                ; [4] (17) Position of both dragon layers
     sta HPOSP0                  ; [4] (21)
+    sta HPOSP1
     lda #0                      ; [2] (23) Normal width (1x) & offscreen for unused sprites
     sta SIZEP0                  ; [4] (27)
     sta SIZEP1                  ; [4] (31)
     sta SIZEP2                  ; [4] (35)
     sta SIZEP3
-    sta HPOSP1                  ; [4] (39) Inactive in action area
     sta HPOSP2                  ; [4] (43) Inactive in action area
     sta HPOSP3
 
@@ -1187,8 +1203,8 @@ dli_game_action
     lda pal_action_bk           ; [4] (87) Background color & border
     sta COLBK                   ; [4] (91)
 
-    ; Ensure dragon (Player 0) is strictly in front of all playfield colors in action area ($11)
-    lda #$11
+    ; Ensure dragon is strictly in front of all playfield colors in action area
+    lda #PRIOR_ACTION
     sta PRIOR
 
     sta HITCLR                  ; [4] (95) Clear collision latches right before action area starts
@@ -1205,7 +1221,8 @@ dli_game_bottom
     txa                         ; [2] (5)
     pha                         ; [3] (8) Save X register
 
-    lda P0PF                    ; Capture dragon collisions from action area
+    lda P0PF                    ; Capture dragon collisions from action area (both layers)
+    ora P1PF
     sta dragon_p0pf
     lda M0PF                    ; Capture missile flame collisions from action area
     ora M1PF
@@ -1314,12 +1331,12 @@ vblank_game
     ; Restore Player registers at start of frame
     lda dragon_x
     sta HPOSP0
+    sta HPOSP1
     lda #0
     sta SIZEP0
     sta SIZEP1
     sta SIZEP2
     sta SIZEP3
-    sta HPOSP1
     sta HPOSP2
     sta HPOSP3
     lda cur_sizem
@@ -1335,7 +1352,7 @@ vblank_game
     sta ATRACT                  ; Reset OS Attract Mode timer (prevent color shift)
     lda pal_action_dragon
     sta COLPM0
-    lda pal_action_p1
+    lda pal_action_dragon2
     sta COLPM1
     lda pal_action_p2
     sta COLPM2
@@ -1491,11 +1508,11 @@ update_energy_bar
 
 ; ==============================================================================
 ; check_dragon_collisions
-; Checks hardware GTIA Player 0 to Playfield collision (latched in dragon_p0pf).
+; Checks hardware GTIA Player 0/1 to Playfield collision (latched in dragon_p0pf).
 ; Playfield colors:
 ;   - Bit 0 (PF0), Bit 1 (PF1), Bit 2 (PF2): Wall/obstacle collision -> CRASH & DEATH!
 ;   - Bit 3 (PF3): Recharge color -> increases dragon energy by 1 step per frame.
-; Background color (COLBK): Does not register in P0PF.
+; Background color (COLBK): Does not register in P0PF/P1PF.
 ; ==============================================================================
 .proc check_dragon_collisions
     ; Read latched collision mask captured in dli_game_bottom
@@ -1794,31 +1811,23 @@ update_dragon_death
     dec dragon_x
 
 @check_fade
-    ; 2. Fade luminance based on death_timer (100 -> 0)
+    ; 2. Fade luminance of both dragon colors based on death_timer (100 -> 0)
+    ldx #0
     lda death_timer
     cmp #75
-    bcs @lum_6
+    bcs @set_fade
+    inx
     cmp #50
-    bcs @lum_4
+    bcs @set_fade
+    inx
     cmp #25
-    bcs @lum_2
-    lda #$C0                    ; Luminance 0 (black silhouette)
+    bcs @set_fade
+    inx                         ; Luminance 0 (dark silhouette)
+@set_fade
+    lda dragon_fade_1,x
     sta pal_action_dragon
-    jmp @step_fade_timer
-
-@lum_6
-    lda #$C6                    ; Luminance 6 (full green)
-    sta pal_action_dragon
-    jmp @step_fade_timer
-
-@lum_4
-    lda #$C4                    ; Luminance 4
-    sta pal_action_dragon
-    jmp @step_fade_timer
-
-@lum_2
-    lda #$C2                    ; Luminance 2
-    sta pal_action_dragon
+    lda dragon_fade_2,x
+    sta pal_action_dragon2
 
 @step_fade_timer
     dec death_timer
@@ -1828,9 +1837,6 @@ update_dragon_death
     ; Transition to Phase 2: EXPLOSION!
     lda #DRAGON_DEATH_TARGET_X
     sta dragon_x
-    lda #$C0
-    sta pal_action_dragon
-
     lda #DEATH_STATE_EXPLODING
     sta dragon_dying
     lda #EXPLOSION_DURATION
@@ -1967,8 +1973,10 @@ respawn_dragon
     sta dragon_y
     sta dragon_prev_y
 
-    lda #DRAGON_COLOR
+    lda #DRAGON_COLOR_1
     sta pal_action_dragon
+    lda #DRAGON_COLOR_2
+    sta pal_action_dragon2
 
     ; Rebuilding the playfield takes several TV frames: hide it until the level name shows
     jsr blank_display
@@ -3008,8 +3016,10 @@ advance_to_next_level
     sta dragon_y
     sta dragon_prev_y
 
-    lda #DRAGON_COLOR
+    lda #DRAGON_COLOR_1
     sta pal_action_dragon
+    lda #DRAGON_COLOR_2
+    sta pal_action_dragon2
 
     ; Reset destroyed objects so reusable screens start fresh in the new level
     jsr init_flame_collision
@@ -3113,15 +3123,27 @@ current_screen_idx  dta 0
 ; ==============================================================================
 
 ; --- Action Screen Palette (set in dli_game_action & game_init) ---
-pal_action_dragon   dta $C6         ; COLPM0: Smok (Player 0) - domyślnie zielony (Hue $C, Lum 6)
+pal_action_dragon   dta DRAGON_COLOR_1 ; COLPM0: Smok, pierwszy sprite (kolor z pliku sprite'a)
+pal_action_dragon2  dta DRAGON_COLOR_2 ; COLPM1: Smok, drugi sprite (nakładanie: OR obu kolorów)
 pal_action_breath   dta 130         ; COLPF3: Zianie ogniem / pociski / PF3_INV (colors.yaml: 130)
 pal_action_bk       dta 0           ; COLBK:  Tło ekranu akcji i ramka (colors.yaml: 0)
 pal_action_pf0      dta 20          ; COLPF0: Pole gry 0 (colors.yaml: 20)
 pal_action_pf1      dta 24          ; COLPF1: Pole gry 1 (colors.yaml: 24)
 pal_action_pf2      dta 194         ; COLPF2: Pole gry 2 (colors.yaml: 194)
-pal_action_p1       dta $36         ; COLPM1: Gracz 1 (np. pociski wroga) - czerwony
 pal_action_p2       dta $28         ; COLPM2: Gracz 2 - złoty
 pal_action_p3       dta $1A         ; COLPM3: Gracz 3 - jasnożółty
+
+; Dragon colors while dying: full, 2/3, 1/3 and zero luminance (GTIA ignores bit 0)
+dragon_fade_1
+    dta DRAGON_COLOR_1
+    dta [DRAGON_COLOR_1 & $F0] | [[[DRAGON_COLOR_1 & $0F] * 2 / 3] & $0E]
+    dta [DRAGON_COLOR_1 & $F0] | [[[DRAGON_COLOR_1 & $0F] / 3] & $0E]
+    dta DRAGON_COLOR_1 & $F0
+dragon_fade_2
+    dta DRAGON_COLOR_2
+    dta [DRAGON_COLOR_2 & $F0] | [[[DRAGON_COLOR_2 & $0F] * 2 / 3] & $0E]
+    dta [DRAGON_COLOR_2 & $F0] | [[[DRAGON_COLOR_2 & $0F] / 3] & $0E]
+    dta DRAGON_COLOR_2 & $F0
 
 ; --- Top Status Bar Palette (dli_game_top, normal text) ---
 pal_top_bar         dta $02, $04, $06, $08, $08, $06, $04, $02 ; COLPF1: Pasek energii smoka (color bar gradient 8 scanlines)
@@ -3199,7 +3221,7 @@ dragon_vel_hi       dta 0
 dragon_dying        dta 0           ; 0 = active/controllable, 1 = dying sequence
 dragon_recharging   dta 0           ; 0 = normal, 1 = recharging via PF3 collision
 dragon_hit_pending  dta 0           ; Scroll distance (color clocks) of the current obstacle contact
-dragon_p0pf         dta 0           ; Latched P0PF collision register from action area
+dragon_p0pf         dta 0           ; Latched P0PF | P1PF collision registers from action area
 death_timer         dta 0           ; Countdown timer for 2s death sequence (100..0)
 death_move_timer    dta 0           ; Sub-frame timer for horizontal shift (6..1)
 

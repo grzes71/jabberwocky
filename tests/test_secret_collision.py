@@ -558,11 +558,14 @@ def test_secret_and_interactive_collection_flow(labels: Dict[str, int], clean_mp
 
 
 def test_dragon_frame_dependent_collision_bounds(labels: Dict[str, int], clean_mpu: MPU):
-    """Verify that collision routines use per-frame vertical pixel bounds (min_y, max_y):
-    - In frame 3 (folded wings, lines 8..18), dragon at y=82 does not reach row 4, avoiding obstacle.
-    - In frame 7 (wings fully spread, lines 0..25), dragon at y=82 reaches row 4, triggering crash.
+    """Collision routines use the vertical pixel bounds of the current animation frame.
+
+    At one height, the frame reaching lowest touches the row below, the shortest one does not.
     """
     mpu = clean_mpu
+    max_y = [mpu.memory[labels["DRAGON_FRAME_MAX_Y"] + i] for i in range(8)]
+    short, long = max_y.index(min(max_y)), max_y.index(max(max_y))
+    assert max_y[short] < max_y[long]
 
     # Place an obstacle only at row 4 in blocking_col8
     for r in range(11):
@@ -571,21 +574,14 @@ def test_dragon_frame_dependent_collision_bounds(labels: Dict[str, int], clean_m
     mpu.memory[labels["BLOCKING_COL8"] + 4] = 0x01
     put_solid_tile(mpu.memory, labels, 8, 4)
 
-    mpu.memory[labels["DRAGON_Y"]] = 82
+    # Lowest pixel of the long frame on the first scanline of row 4
+    mpu.memory[labels["DRAGON_Y"]] = labels["ACTION_TOP_SCANLINE"] + 4 * 16 - max_y[long]
 
-    # Frame 3: folded wings (lines 8..18)
-    # y=82: rel_end = 82 + 18 - 42 = 58 -> row 3. Row 4 is NOT included!
-    mpu.memory[labels["ANIM_PHASE"] + 1] = 3
-    draw_solid_dragon(mpu.memory, labels)
-    run_subroutine(mpu, labels["CHECK_DRAGON_BLOCKING_COLLISION"])
-    assert (mpu.p & 0x01) == 0, "Frame 3 with folded wings should pass over row 4 obstacle without collision"
-
-    # Frame 7: fully spread wings (lines 0..25)
-    # y=82: rel_end = 82 + 25 - 42 = 65 -> row 4. Row 4 IS included!
-    mpu.memory[labels["ANIM_PHASE"] + 1] = 7
-    draw_solid_dragon(mpu.memory, labels)
-    run_subroutine(mpu, labels["CHECK_DRAGON_BLOCKING_COLLISION"])
-    assert (mpu.p & 0x01) == 1, "Frame 7 with spread wings should collide with row 4 obstacle"
+    for frame, hit in ((short, 0), (long, 1)):
+        mpu.memory[labels["ANIM_PHASE"] + 1] = frame
+        draw_solid_dragon(mpu.memory, labels)
+        run_subroutine(mpu, labels["CHECK_DRAGON_BLOCKING_COLLISION"])
+        assert (mpu.p & 0x01) == hit, f"Frame {frame} ending at line {max_y[frame]}"
 
 
 def test_obj_type_flags_has_empty_bit(labels: Dict[str, int], clean_mpu: MPU):

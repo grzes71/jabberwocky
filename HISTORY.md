@@ -2,6 +2,28 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Dwukolorowy smok z dwóch sprajtów
+
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm): Smok składa się z nałożonych Player 0 i Player 1. `render_dragon` kopiuje obie warstwy klatki, a wysokość pochodzi z `DRAGON_SPRITE_H` zamiast stałej 26.
+  - Nowa stała `PRIOR_ACTION` (`$31`) włącza bit 5 `PRIOR`, więc nakładające się piksele pokazują OR obu kolorów (`$54` i `$58` dają `$5C`).
+  - Oba kolory (`pal_action_dragon`, `pal_action_dragon2`) wygaszają się po śmierci według tablic `dragon_fade_1` i `dragon_fade_2`.
+  - [engine/flame_collision.asm](engine/flame_collision.asm): Kolizje uwzględniają piksele obu sprajtów (`P0PF | P1PF` oraz oba bufory).
+- **Narzędzia**:
+  - [scripts/compile_sprites.py](scripts/compile_sprites.py): Obsługa sprajtów 4-kolorowych: dwie warstwy na klatkę oraz stałe `DRAGON_COLOR_1` i `DRAGON_COLOR_2` z pliku sprajta.
+  - [Makefile](Makefile): Smok powstaje z [sprites/jabberwocky-2bit.sprite.json](sprites/jabberwocky-2bit.sprite.json). Poprzedni `sprites/jabberwocky.json` pozostaje w repozytorium, ale nie trafia do gry.
+  - [sprite_studio/atari_colors.py](sprite_studio/atari_colors.py): Paleta i mieszanie kolorów wydzielone z [sprite_studio/palette.py](sprite_studio/palette.py), aby portal mógł z nich korzystać bez PySide6.
+  - [scripts/export_portal_data.py](scripts/export_portal_data.py), [website/src/pages/gallery.astro](website/src/pages/gallery.astro): Galeria portalu pokazuje smoka w kolorach z gry.
+- **Testy automatyczne**:
+  - [tests/test_dragon_two_players.py](tests/test_dragon_two_players.py): Podział na warstwy, rysowanie, kolory, kolizje i wygaszanie.
+  - [tests/flight_sim.py](tests/flight_sim.py): Symulacja lotu widzi piksele obu sprajtów.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (36 959 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 407/407 zakończone sukcesem.
+  - `astro build`: portal buduje się poprawnie.
+  - Emulator atari800 (PAL, XL): lot, zianie ogniem, kraksa i odrodzenie działają, a kolory na ekranie to `$54`, `$58` i `$5C`.
+
+
 ## [2026-12-22] - Mapowanie kolorów i podgląd Atari przy imporcie w Sprite Studio
 
 - **Sprite Studio**:
