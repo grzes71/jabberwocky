@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 from ..model.models import Project, Screen
 from ..model.packing import SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS, GRID_STEP_X, GRID_STEP_Y
+from ..io.enemies_loader import EnemiesLibrary
 from ..io.objects_loader import ObjectsLibrary
 
 
@@ -18,8 +19,9 @@ class ValidationIssue:
 
 
 class ProjectValidator:
-    def __init__(self, objects_lib: ObjectsLibrary):
+    def __init__(self, objects_lib: ObjectsLibrary, enemies_lib: Optional[EnemiesLibrary] = None):
         self.objects_lib = objects_lib
+        self.enemies_lib = enemies_lib
 
     def validate_screen(self, screen: Screen) -> List[ValidationIssue]:
         """Waliduje pojedynczy ekran pod kątem obiektów, ich granic i kolizji."""
@@ -180,6 +182,18 @@ class ProjectValidator:
                     issues.append(ValidationIssue(
                         severity="ERROR",
                         message=f"Labirynt '{lab.id}' odwołuje się do nieznanego ekranu '{sid}'",
+                    ))
+
+            if self.enemies_lib is None:
+                continue
+            for position, (sid, enemy) in enumerate(zip(lab.screens, lab.enemies), start=1):
+                if enemy and enemy.enemy not in self.enemies_lib.names:
+                    issues.append(ValidationIssue(
+                        severity="ERROR",
+                        message=(
+                            f"Labirynt '{lab.id}', pozycja {position} ({sid}): "
+                            f"nieznany przeciwnik '{enemy.enemy}'"
+                        ),
                     ))
 
         return issues

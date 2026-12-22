@@ -241,6 +241,7 @@ Aplikacja desktopowa napisana w **PySide6** dedykowana do projektowania poziomó
 - Układanie obiektów na siatce 2×2 znaki metodą Drag & Drop.
 - Podgląd rzeczywistej palety kolorów z `world/colors.yaml` oraz fontu `fonts/game.fnt`.
 - Zarządzanie ekranami oraz sekwencjami labiryntów z walidacją spójności.
+- Przeciwnicy: pod listą „Ekrany w labiryncie” można przypisać do zaznaczonej pozycji jednego przeciwnika z `sprites/enemies-2bit.sprite.json` i jego szybkość (wolno, średnio, szybko). Przypisanie należy do pozycji w labiryncie, więc ten sam ekran może mieć w każdym miejscu innego przeciwnika.
 - Bezpośredni zapis i odczyt formatu `world/project.yaml`.
 
 Uruchomienie:

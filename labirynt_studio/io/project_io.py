@@ -2,11 +2,29 @@
 
 import os
 from pathlib import Path
-from typing import Optional, Union, Dict, Any, Tuple
+from typing import Optional, Union, Dict, Any, List, Tuple
 import yaml
 
-from ..model.models import Project, ProjectResources, Screen, ObjectInstance, Labyrinth
+from ..model.models import (
+    ENEMY_SPEEDS, EnemyAssignment, Labyrinth, ObjectInstance, Project, ProjectResources, Screen
+)
 from ..model.packing import unpack_xy
+
+
+def _load_enemies(entries: List[Dict[str, Any]], lab_id: str, screen_count: int) -> List[Optional[EnemyAssignment]]:
+    """Zamienia wpisy {position (od 1), enemy, speed} na listę równoległą do ekranów labiryntu."""
+    enemies: List[Optional[EnemyAssignment]] = [None] * screen_count
+    for entry in entries:
+        position = int(entry["position"])
+        speed = str(entry.get("speed", "medium"))
+        if not 1 <= position <= screen_count:
+            raise ValueError(f"Labirynt '{lab_id}': przeciwnik na nieistniejącej pozycji {position}")
+        if enemies[position - 1] is not None:
+            raise ValueError(f"Labirynt '{lab_id}': więcej niż jeden przeciwnik na pozycji {position}")
+        if speed not in ENEMY_SPEEDS:
+            raise ValueError(f"Labirynt '{lab_id}', pozycja {position}: nieznana szybkość '{speed}'")
+        enemies[position - 1] = EnemyAssignment(enemy=entry["enemy"], speed=speed)
+    return enemies
 
 
 def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], Optional[str]]:
@@ -33,6 +51,7 @@ def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], O
             objects=str(res_data.get("objects", "world/objects.yaml")),
             colors=str(res_data.get("colors", "world/colors.yaml")),
             charset=str(res_data.get("charset", "fonts/game.fnt")),
+            enemies=str(res_data.get("enemies", ProjectResources.enemies)),
         )
 
         # Ekrany
@@ -56,7 +75,8 @@ def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], O
             lab_id = str(l_data.get("id", ""))
             lab_name = str(l_data.get("name", ""))
             lab_screens = [str(sid) for sid in l_data.get("screens", [])]
-            labyrinths.append(Labyrinth(id=lab_id, name=lab_name, screens=lab_screens))
+            lab_enemies = _load_enemies(l_data.get("enemies") or [], lab_id, len(lab_screens))
+            labyrinths.append(Labyrinth(id=lab_id, name=lab_name, screens=lab_screens, enemies=lab_enemies))
 
         project = Project(
             name=proj_name,
@@ -95,6 +115,7 @@ def save_project_to_yaml(project: Project, path: Union[str, Path], base_dir: Opt
             "objects": make_rel(project.resources.objects),
             "colors": make_rel(project.resources.colors),
             "charset": make_rel(project.resources.charset),
+            "enemies": make_rel(project.resources.enemies),
         },
         "screens": [],
         "labyrinths": []
@@ -116,6 +137,12 @@ def save_project_to_yaml(project: Project, path: Union[str, Path], base_dir: Opt
             "name": lab.name,
             "screens": list(lab.screens)
         }
+        lab_enemies = [
+            {"position": position, "enemy": enemy.enemy, "speed": enemy.speed}
+            for position, enemy in enumerate(lab.enemies, start=1) if enemy
+        ]
+        if lab_enemies:
+            lab_data["enemies"] = lab_enemies
         data["labyrinths"].append(lab_data)
 
     try:

@@ -32,6 +32,12 @@ def parse_args():
         help="Ścieżka do pliku charsetu Atari .fnt (domyślnie: fonts/game.fnt)"
     )
     parser.add_argument(
+        "--enemies",
+        type=str,
+        default="sprites/enemies-2bit.sprite.json",
+        help="Ścieżka do pliku przeciwników ze Sprite Studio (domyślnie: sprites/enemies-2bit.sprite.json)"
+    )
+    parser.add_argument(
         "--project",
         type=str,
         default=None,
@@ -54,6 +60,7 @@ def main():
     obj_path = args.objects
     col_path = args.colors
     chr_path = args.charset
+    enm_path = args.enemies
 
     # Weryfikacja dostępności plików zasobów
     missing = []
@@ -63,6 +70,8 @@ def main():
         missing.append(f"Kolory: {col_path}")
     if not Path(chr_path).exists():
         missing.append(f"Charset: {chr_path}")
+    if not Path(enm_path).exists():
+        missing.append(f"Przeciwnicy: {enm_path}")
 
     # Jeśli brakuje zasobów, nie rzucaj tracebackiem — pozwól wskazać pliki w oknie dialogowym
     if missing:
@@ -76,10 +85,11 @@ def main():
         dialog = ResourceDialog(
             objects_path=obj_path,
             colors_path=col_path,
-            charset_path=chr_path
+            charset_path=chr_path,
+            enemies_path=enm_path
         )
         if dialog.exec():
-            obj_path, col_path, chr_path = dialog.get_paths()
+            obj_path, col_path, chr_path, enm_path = dialog.get_paths()
         else:
             sys.exit(0)
 
@@ -88,6 +98,7 @@ def main():
         objects_path=obj_path,
         colors_path=col_path,
         charset_path=chr_path,
+        enemies_path=enm_path,
         project_path=args.project
     )
     window.show()
