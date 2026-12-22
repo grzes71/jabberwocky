@@ -40,6 +40,9 @@ SPRITE_JSON    := sprites/jabberwocky-2bit.sprite.json
 DRAGON_ASM     := $(GEN_DIR)/dragon_sprite.asm
 SPRITE_SCRIPT  := scripts/compile_sprites.py
 
+ENEMIES_JSON   := sprites/enemies-2bit.sprite.json
+ENEMIES_ASM    := $(GEN_DIR)/enemy_sprites.asm
+
 # ---- Cele ----
 PORTAL_SCRIPT  := scripts/export_portal_data.py
 REPORTS_DIR    := reports/portal
@@ -73,6 +76,10 @@ $(DRAGON_ASM): $(SPRITE_JSON) $(SPRITE_SCRIPT)
 	@echo "=== Kompilacja sprajta $(SPRITE_JSON) do $(DRAGON_ASM) ==="
 	$(PYTHON) $(SPRITE_SCRIPT) -i $(SPRITE_JSON) -o $(DRAGON_ASM)
 
+$(ENEMIES_ASM): $(ENEMIES_JSON) $(SPRITE_SCRIPT)
+	@echo "=== Kompilacja przeciwnikow $(ENEMIES_JSON) do $(ENEMIES_ASM) ==="
+	$(PYTHON) $(SPRITE_SCRIPT) --all -i $(ENEMIES_JSON) -o $(ENEMIES_ASM) --prefix enemies
+
 MUSIC_SAP      := music/music.sap
 MUSIC_CMC      := $(GEN_DIR)/music.cmc
 SAP_SCRIPT     := scripts/extract_sap.py
@@ -81,7 +88,7 @@ $(MUSIC_CMC): $(MUSIC_SAP) $(SAP_SCRIPT)
 	@echo "=== Ekstrakcja i relokacja muzyki SAP $(MUSIC_SAP) do $(MUSIC_CMC) ==="
 	$(PYTHON) $(SAP_SCRIPT) -i $(MUSIC_SAP) -o $(MUSIC_CMC) --target-address 0x9000
 
-assets: $(TITLE_BIN) $(DRAGON_ASM) $(TEXT_GEN_ASM) $(MUSIC_CMC)
+assets: $(TITLE_BIN) $(DRAGON_ASM) $(ENEMIES_ASM) $(TEXT_GEN_ASM) $(MUSIC_CMC)
 
 PROJECT_YAML    := world/project.yaml
 OBJECTS_YAML    := world/objects.yaml
@@ -111,11 +118,11 @@ $(ANIM_CHARS_ASM): $(ANIM_CHARS_JSON) $(ANIM_SCRIPT)
 
 data: $(WORLD_GEN_ASM) $(OBJ_TILES_GEN_ASM) $(ROT_CHARS_GLOBAL_ASM) $(ROT_CHARS_PROC_ASM) $(ANIM_CHARS_ASM)
 
-$(WORLD_GEN_ASM) $(OBJ_TILES_GEN_ASM): $(PROJECT_YAML) $(OBJECTS_YAML) $(COLORS_YAML) $(WORLD_SCRIPT)
+$(WORLD_GEN_ASM) $(OBJ_TILES_GEN_ASM): $(PROJECT_YAML) $(OBJECTS_YAML) $(COLORS_YAML) $(ENEMIES_JSON) $(WORLD_SCRIPT)
 	@echo "=== Kompilacja swiata $(PROJECT_YAML) do $(WORLD_GEN_ASM) (scripts/labirynt_builder.py) ==="
-	$(PYTHON) $(WORLD_SCRIPT) --project $(PROJECT_YAML) --objects $(OBJECTS_YAML) --colors $(COLORS_YAML) --output $(WORLD_GEN_ASM) --tiles-output $(OBJ_TILES_GEN_ASM)
+	$(PYTHON) $(WORLD_SCRIPT) --project $(PROJECT_YAML) --objects $(OBJECTS_YAML) --colors $(COLORS_YAML) --enemies $(ENEMIES_JSON) --output $(WORLD_GEN_ASM) --tiles-output $(OBJ_TILES_GEN_ASM)
 
-$(XEX_OUT): $(ASM_MAIN) $(ASM_HW) $(ASM_ZP) $(ASM_SCENES) $(ASM_ENGINE) $(FONT_DEFAULT) $(FONT_GAME) $(TITLE_BIN) $(DRAGON_ASM) $(TEXT_GEN_ASM) $(WORLD_GEN_ASM) $(OBJ_TILES_GEN_ASM) $(ROT_CHARS_GLOBAL_ASM) $(ROT_CHARS_PROC_ASM) $(ANIM_CHARS_ASM) $(MUSIC_CMC)
+$(XEX_OUT): $(ASM_MAIN) $(ASM_HW) $(ASM_ZP) $(ASM_SCENES) $(ASM_ENGINE) $(FONT_DEFAULT) $(FONT_GAME) $(TITLE_BIN) $(DRAGON_ASM) $(ENEMIES_ASM) $(TEXT_GEN_ASM) $(WORLD_GEN_ASM) $(OBJ_TILES_GEN_ASM) $(ROT_CHARS_GLOBAL_ASM) $(ROT_CHARS_PROC_ASM) $(ANIM_CHARS_ASM) $(MUSIC_CMC)
 	@echo "=== Asemblacja $(ASM_MAIN) do $(XEX_OUT) (MADS) ==="
 	$(MADS) $(ASM_MAIN) -o:$(XEX_OUT) -l:$(GEN_DIR)/jabberwocky.lst -t:$(GEN_DIR)/jabberwocky.lab
 

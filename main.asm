@@ -403,6 +403,15 @@ music_data
     icl 'engine/cmc_player_reloc.asm'
 
 ; ==============================================================================
+; ENEMIES (code and sprites, right after the music player)
+; ==============================================================================
+    icl 'engine/enemy.asm'
+
+    .if * > STUB_VRAM
+    .error 'Enemy code and sprites exceeded STUB_VRAM ($B000)'
+    .endif
+
+; ==============================================================================
 ; STUB TEXT VRAM BUFFER (960 B for Intro, Level Name, Game Over screens)
 ; ==============================================================================
     org STUB_VRAM

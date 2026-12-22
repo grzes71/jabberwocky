@@ -20,11 +20,13 @@ if str(_root) not in sys.path:
     sys.path.insert(0, str(_root))
 
 from labirynt_studio.model.packing import SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
+from labirynt_studio.io.enemies_loader import EnemiesLibrary
 from labirynt_studio.io.objects_loader import ObjectsLibrary
 from labirynt_studio.io.project_io import load_project_from_yaml
-from labirynt_studio.model.models import Project, Screen, ObjectDefinition
+from labirynt_studio.model.models import ENEMY_SPEEDS, EnemyAssignment, Labyrinth, ObjectDefinition, Project, Screen
 
 SCREEN_VRAM_SIZE = SCREEN_WIDTH_CHARS * SCREEN_HEIGHT_CHARS  # 40 * 11 = 440 bytes
+MAX_ENEMIES = 63  # 6 bits of the enemy byte
 
 
 def _visible_tiles(screen: Screen, objects_lib: ObjectsLibrary) -> Iterator[Tuple[int, int, ObjectDefinition]]:
@@ -136,12 +138,26 @@ def format_mads_text_with_len(text: str) -> str:
     return ", ".join(parts)
 
 
+def enemy_code(lab: Labyrinth, assignment: Optional[EnemyAssignment], enemies_lib: EnemiesLibrary) -> int:
+    """Byte of one labyrinth position read by engine/enemy.asm: 0 = none, else number from 1 * 4 + speed."""
+    if assignment is None:
+        return 0
+    if assignment.enemy not in enemies_lib.names:
+        raise ValueError(f"Labyrinth {lab.id} uses unknown enemy {assignment.enemy!r}")
+    number = list(enemies_lib.names).index(assignment.enemy) + 1
+    if number > MAX_ENEMIES:
+        raise ValueError(f"Enemy {assignment.enemy!r} is number {number}, at most {MAX_ENEMIES} are supported")
+    return number * 4 + ENEMY_SPEEDS.index(assignment.speed)
+
+
 def generate_world_asm(
     project: Project,
     objects_lib: ObjectsLibrary,
     colors: Optional[Dict[str, int]] = None,
+    enemies_lib: Optional[EnemiesLibrary] = None,
 ) -> str:
     """Generates complete MADS assembly code for world data."""
+    enemies_lib = enemies_lib or EnemiesLibrary()
     if colors is None:
         colors = load_colors(Path("world/colors.yaml"))
 
@@ -236,6 +252,7 @@ def generate_world_asm(
     asm.append("; ------------------------------------------------------------------------------")
     lab_screen_labels: List[str] = []
     lab_name_labels: List[str] = []
+    lab_enemy_labels: List[str] = []
     lab_counts: List[str] = []
 
     for idx, lab in enumerate(project.labyrinths):
@@ -253,6 +270,11 @@ def generate_world_asm(
             asm.append("    dta " + ", ".join(indices))
         else:
             asm.append("    dta 0")
+        enemies_lbl = f"lab_{safe_lab_id}_enemies"
+        lab_enemy_labels.append(enemies_lbl)
+        asm.append(enemies_lbl)
+        codes = [enemy_code(lab, assignment, enemies_lib) for assignment in lab.enemies] or [0]
+        asm.append("    dta " + ", ".join(f"${code:02X}" for code in codes))
         asm.append(f"{name_lbl}")
         asm.append(f"    dta {format_mads_text_with_len(lab.name)}")
         asm.append("")
@@ -264,6 +286,11 @@ def generate_world_asm(
         asm.append("    dta " + ", ".join(f"<{lbl}" for lbl in lab_screen_labels))
         asm.append("labyrinths_screens_hi")
         asm.append("    dta " + ", ".join(f">{lbl}" for lbl in lab_screen_labels))
+        asm.append("; Per position: 0 = no enemy, else (enemy number from 1) * 4 + speed (0..2)")
+        asm.append("labyrinths_enemies_lo")
+        asm.append("    dta " + ", ".join(f"<{lbl}" for lbl in lab_enemy_labels))
+        asm.append("labyrinths_enemies_hi")
+        asm.append("    dta " + ", ".join(f">{lbl}" for lbl in lab_enemy_labels))
         asm.append("labyrinths_name_lo")
         asm.append("    dta " + ", ".join(f"<{lbl}" for lbl in lab_name_labels))
         asm.append("labyrinths_name_hi")
@@ -272,6 +299,8 @@ def generate_world_asm(
         asm.append("labyrinths_screen_count dta 0")
         asm.append("labyrinths_screens_lo   dta 0")
         asm.append("labyrinths_screens_hi   dta 0")
+        asm.append("labyrinths_enemies_lo   dta 0")
+        asm.append("labyrinths_enemies_hi   dta 0")
         asm.append("labyrinths_name_lo      dta 0")
         asm.append("labyrinths_name_hi      dta 0")
     asm.append("")
@@ -402,6 +431,12 @@ def main() -> int:
         help="Path to colors.yaml (default: from project.resources.colors or world/colors.yaml)"
     )
     parser.add_argument(
+        "--enemies",
+        type=str,
+        default=None,
+        help="Path to the enemy sprites (default: project.resources.enemies)"
+    )
+    parser.add_argument(
         "--output",
         type=str,
         default="gen/world_data.asm",
@@ -448,7 +483,14 @@ def main() -> int:
         return 1
 
     print(f"Compiling {len(project.screens)} screens and {len(project.labyrinths)} labyrinths...")
-    asm_content = generate_world_asm(project, objects_lib, colors)
+    enemies_path = Path(args.enemies) if args.enemies else project_path.parent / project.resources.enemies
+    enemies_lib = EnemiesLibrary()
+    enemies_lib.load(enemies_path)
+    try:
+        asm_content = generate_world_asm(project, objects_lib, colors, enemies_lib)
+    except ValueError as e:
+        print(f"Error: {e} (enemies: {enemies_path})", file=sys.stderr)
+        return 1
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:

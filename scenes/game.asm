@@ -601,6 +601,7 @@ game_run
 
     ; Update world playfield scrolling & level streaming
     jsr update_world_scrolling
+    jsr update_enemy
 
     ; Update fire breathing animation & sound
     jsr update_fire
@@ -1176,18 +1177,16 @@ dli_game_action
     lda #>GAME_FONT_ADDR        ; [2] (9) Action playfield character set
     sta CHBASE                  ; [4] (13)
 
-    ; Restore Player 0/1 hardware registers for dragon & disable P2/P3 in action area
+    ; Restore Player 0/1 hardware registers for dragon (latch_enemy has positioned P2/P3 in the VBI)
     ; (COLPM1 is still the one set by vblank_game: only dli_game_bottom changes it)
     lda dragon_x                ; [4] (17) Position of both dragon layers
     sta HPOSP0                  ; [4] (21)
     sta HPOSP1
-    lda #0                      ; [2] (23) Normal width (1x) & offscreen for unused sprites
+    lda #0                      ; [2] (23) Normal width (1x)
     sta SIZEP0                  ; [4] (27)
     sta SIZEP1                  ; [4] (31)
     sta SIZEP2                  ; [4] (35)
     sta SIZEP3
-    sta HPOSP2                  ; [4] (43) Inactive in action area
-    sta HPOSP3
 
     ; Restore missiles from active fire state
     lda cur_sizem
@@ -1411,7 +1410,7 @@ dli_game_bottom
     ora M2PF
     ora M3PF
     sta flame_m_pf
-    sta HITCLR                  ; Clear collision latches before bottom status bar begins
+    ; No HITCLR here: latch_enemy reads the player contacts in the VBI, dli_game_action clears them
 
     lda #>FONT_ADDR             ; [2] (10) Restore text font for bottom status
     sta CHBASE                  ; [4] (14)
@@ -1482,6 +1481,8 @@ dli_game_bottom
 ; Resets initial DLI vector for the upcoming frame & updates time bar
 ; ==============================================================================
 vblank_game
+    jsr latch_enemy             ; Before any GTIA write
+
     ; The VBI can interrupt the main loop (e.g. during screen baking): keep its scratch byte
     lda ZP_TMP
     pha
@@ -1519,8 +1520,6 @@ vblank_game
     sta SIZEP1
     sta SIZEP2
     sta SIZEP3
-    sta HPOSP2
-    sta HPOSP3
     lda cur_sizem
     sta SIZEM
     lda cur_hposm0
@@ -1709,6 +1708,10 @@ update_energy_bar
     lda GAME_OVER_REASON
     bne @no_recharge
 
+    ; An enemy is fatal at the first touch, unless the fire has just burnt it
+    jsr check_enemy_contacts
+    bcs @crash
+
     ; Test collision with PF0, PF1, or PF2 (bits 0, 1, 2)
     lda ZP_TMP
     and #$07
@@ -1754,7 +1757,8 @@ update_energy_bar
     cmp #DRAGON_GRACE_DISTANCE
     bcc @check_pf3
 
-    ; Wall/obstacle contact outlasted the grace distance: crash sound and death!
+@crash
+    ; Enemy touched or obstacle contact outlasted the grace distance: crash sound and death!
     lda #0
     sta dragon_hit_pending
     sta dragon_recharging
@@ -2563,6 +2567,7 @@ load_world_screen
 ; ==============================================================================
 
 init_level_screens
+    jsr reset_enemy
     lda #0
     sta level_screen_pos
     sta incoming_col_idx
@@ -3318,8 +3323,8 @@ pal_action_bk       dta 0           ; COLBK:  Tło ekranu akcji i ramka (colors.
 pal_action_pf0      dta 20          ; COLPF0: Pole gry 0 (colors.yaml: 20)
 pal_action_pf1      dta 24          ; COLPF1: Pole gry 1 (colors.yaml: 24)
 pal_action_pf2      dta 194         ; COLPF2: Pole gry 2 (colors.yaml: 194)
-pal_action_p2       dta $28         ; COLPM2: Gracz 2 - złoty
-pal_action_p3       dta $1A         ; COLPM3: Gracz 3 - jasnożółty
+pal_action_p2       dta $28         ; COLPM2: Gracz 2 - przeciwnik, kolor 1
+pal_action_p3       dta $1A         ; COLPM3: Gracz 3 - przeciwnik, kolor 2
 
 ; Dragon colors while dying: full, 2/3, 1/3 and zero luminance (GTIA ignores bit 0)
 dragon_fade_1

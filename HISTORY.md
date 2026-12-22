@@ -2,6 +2,27 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Przeciwnicy w grze
+
+- **Silnik gry**:
+  - [engine/enemy.asm](engine/enemy.asm): Ptaki lecą z prawej do lewej na losowej wysokości (gracze PMG 2 i 3, dwa kolory). Ptak wlatuje, gdy ekran z jego pozycji wypełni obraz. Leci szybciej od przewijanego świata o 0,875, 1,25 albo 2 takty koloru na ramkę, więc znika, zanim pojawi się następny.
+  - [engine/enemy.asm](engine/enemy.asm): Pierwsze dotknięcie ptaka to kraksa. Trafiony ogniem ptak daje 5 punktów, staje się nieszkodliwy i gaśnie.
+  - [scenes/game.asm](scenes/game.asm): Kontakty graczy i pocisków są odczytywane na początku VBI, dlatego `dli_game_bottom` nie kasuje już rejestrów kolizji.
+  - [main.asm](main.asm): Kod i grafika przeciwników leżą za odtwarzaczem muzyki, z kontrolą przekroczenia `STUB_VRAM`.
+- **Narzędzia**:
+  - [scripts/compile_sprites.py](scripts/compile_sprites.py): Opcja `--all` kompiluje wszystkie sprite'y z pliku do wspólnych tablic.
+  - [scripts/labirynt_builder.py](scripts/labirynt_builder.py): Tablica przeciwników dla pozycji w labiryntach. Nieznany przeciwnik przerywa budowanie z komunikatem.
+  - [Makefile](Makefile): Reguła dla `gen/enemy_sprites.asm`.
+- **Testy automatyczne**:
+  - [tests/test_enemies.py](tests/test_enemies.py): Dane, lot przy różnych szybkościach przewijania, wysokość, rysowanie, kontakt ze smokiem i ogniem, powrót po utracie życia.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis przeciwników.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem (plik XEX: 38 213 B).
+  - Pełny zestaw testów: 485/485 zakończone sukcesem.
+  - Emulator atari800 (PAL) z ptakami na wszystkich pozycjach pierwszego labiryntu: sprawdzone zderzenie, zestrzelenie i losowa wysokość.
+
+
 ## [2026-12-22] - Przeciwnicy w Labirynt Studio
 
 - **Labirynt Studio**:

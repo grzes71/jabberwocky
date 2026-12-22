@@ -87,6 +87,7 @@ AUDF3       = $D204     ; Częstotliwość kanału 3
 AUDC3       = $D205     ; Głośność i barwa kanału 3
 AUDF4       = $D206     ; Częstotliwość kanału 4
 AUDC4       = $D207     ; Głośność i barwa kanału 4
+RANDOM      = $D20A     ; Odczyt: liczba losowa 0-255
 AUDCTL      = $D208     ; Kontrola zegarów i filtrów POKEY
 IRQEN       = $D20E     ; Włączenie przerwań IRQ z POKEY
 
