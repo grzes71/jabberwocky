@@ -2,6 +2,23 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Płynne przewijanie przy zmianie ekranów
+
+- **Silnik przewijania**:
+  - [scenes/game.asm](scenes/game.asm): Kolejny ekran powstaje pasami po 4 kolumny na klatkę (`BAKE_STRIP_COLS`, nowa procedura `bake_strip`), a nie w całości w jednej klatce. Pasy idą od lewej, więc są gotowe przed kolumnami wsuwanymi na planszę, także przy największej prędkości. Rozwiązanie nie potrzebuje dodatkowego bufora.
+  - Wspólny indeks dla danych kafelków i obu buforów skrócił rysowanie, więc przygotowanie poziomu też trwa krócej.
+- **Testy automatyczne**:
+  - [tests/test_smooth_scrolling.py](tests/test_smooth_scrolling.py): Przelot przez każdy poziom przy prędkości 1 i 3: żadna klatka nie przekracza budżetu PAL, a każda wsunięta kolumna zgadza się z danymi świata.
+  - [tests/test_scrolling.py](tests/test_scrolling.py): Test odroczonego wypiekania wykonuje teraz wszystkie pasy.
+- **Dokumentacja**:
+  - [README.md](README.md): Zaktualizowano opis wypiekania ekranu.
+- **Weryfikacja**:
+  - `make all`: pomyślna asemblacja `jabberwocky.xex` (36 754 B) i aktualizacja [docs/memory_map.txt](docs/memory_map.txt).
+  - Pełny zestaw testów: 363/363 zakończone sukcesem.
+  - Symulacja 30 przelotów (26 622 klatki): klatki dłuższe niż budżet PAL (ok. 23 000 cykli) 180 → 1, najdłuższa praca pętli głównej przy zmianie ekranu 46 827 → 14 460 cykli. Jedyna pozostała wypada przy zebraniu sekretu w czasie wypiekania (23 310 cykli).
+  - Emulator atari800 (PAL, XL): start gry, lot, kraksa i odrodzenie smoka działają.
+
+
 ## [2026-12-21] - Pełne testy przy każdym pull requeście
 
 - **Potoki CI/CD**:

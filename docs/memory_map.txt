@@ -35,8 +35,8 @@ Start - End     Size (B)   Segment / Name       Type
 $0800 - $080A         11   CODE                 code
 $080B - $1F23       5913   ENGINE               code
 [ FREE SPACE: $1F24 - $27FF (2268 bytes) ]
-$2800 - $3C0B       5132   CODE                 code
-[ FREE SPACE: $3C0C - $3FFF (1012 bytes) ]
+$2800 - $3C62       5219   CODE                 code
+[ FREE SPACE: $3C63 - $3FFF (925 bytes) ]
 $4000 - $5B67       7016   VRAM                 data
 [ FREE SPACE: $5B68 - $5BFF (152 bytes) ]
 $5C00 - $5FFF       1024   FONT                 data
@@ -52,8 +52,8 @@ $9A00 - $A155       1878   CMC_PLAYER_ADDR      code
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   36613 bytes
-Total Free RAM:   10491 bytes (22.3% free headroom)
+Total RAM Used:   36700 bytes
+Total Free RAM:   10404 bytes (22.1% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

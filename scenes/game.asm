@@ -28,6 +28,9 @@ CRASH_DURATION          = 24            ; Duration of crash sound & sequence (~0
 DRAGON_GRACE_DISTANCE   = 5             ; Contact with an obstacle forgiven for this scroll distance
                                         ; (color clocks): 5 frames at cruising speed, 2 at maximum
 
+; --- Screen Baking ---
+BAKE_STRIP_COLS         = 4             ; Columns of the incoming screen rendered per frame (divides 40)
+
 ; --- Dragon Vertical Physics & Inertia (8.8 Fixed-Point) ---
 DRAGON_MAX_VEL          = $0180         ; Max vertical velocity (1.5 px/frame)
 DRAGON_ACCEL            = $0020         ; Acceleration per frame (smooth buildup)
@@ -2041,59 +2044,84 @@ calc_energy_frames
 ; ==============================================================================
 ; ==============================================================================
 ; BAKE_SCREEN — Dynamically renders screen VRAM and collision blocking matrix
-; from object lists (codes, coords) into 440-byte staging buffers.
+; from object lists (codes, coords) into 440-byte staging buffers, all at once.
+; Only for level start: takes longer than a TV frame. During flight the screen is
+; baked strip by strip (execute_pending_bake).
 ; Input:
 ;   X       = Screen index (0..WORLD_SCREENS_COUNT-1)
 ;   PTR_DST = Destination 440-byte VRAM buffer address
 ;   PTR_BLK = Destination 440-byte BLK buffer address
-; Clobbers: A, X, Y, ZP_TMP, PTR_DST, PTR_BLK, PTR_COLL
+; Clobbers: A, X, Y, PTR_DST, PTR_BLK, PTR_COLL
 ; ==============================================================================
 .proc bake_screen
-    stx bs_screen_id
+    jsr begin_bake
+    lda #40                     ; One strip as wide as the screen
+    sta bs_strip_width
+    jmp bake_strip
+.endp
 
-    ; Save buffer base addresses
+; ==============================================================================
+; BEGIN_BAKE — Selects the screen and the buffers for the following bake_strip calls.
+; Input: as bake_screen
+; ==============================================================================
+.proc begin_bake
+    stx bs_screen_id
     lda PTR_DST
     sta bs_target_vram
     lda PTR_DST+1
     sta bs_target_vram+1
-
     lda PTR_BLK
     sta bs_target_blk
     lda PTR_BLK+1
     sta bs_target_blk+1
-
-    ; 1. Clear 440 bytes of target VRAM and 440 bytes of target BLK to $00
-    ldy #0
     lda #0
-@clr_page1
-    sta (PTR_DST),y
-    sta (PTR_BLK),y
-    iny
-    bne @clr_page1
+    sta bs_strip_col
+    lda #BAKE_STRIP_COLS
+    sta bs_strip_width
+    rts
+.endp
 
-    inc PTR_DST+1
-    inc PTR_BLK+1
-    ldy #0
-@clr_page2
+; ==============================================================================
+; BAKE_STRIP — Renders the next bs_strip_width columns of the screen.
+; Objects are drawn in list order within the strip, so overlaps look the same as in a
+; full bake. Strips go from left to right, ahead of the columns being streamed.
+; Output: Carry SET = the whole screen is ready
+; Clobbers: A, X, Y, PTR_DST, PTR_BLK, PTR_COLL
+; ==============================================================================
+.proc bake_strip
+    lda bs_strip_col
+    clc
+    adc bs_strip_width
+    sta bs_strip_end
+
+    ; 1. Clear the strip in both buffers (11 rows)
+    ldx #10
+@clr_row
+    lda bs_strip_col
+    jsr set_row_ptrs
+    ldy bs_strip_width
+    dey
+    lda #0
+@clr_col
     sta (PTR_DST),y
     sta (PTR_BLK),y
-    iny
-    cpy #184                    ; 256 + 184 = 440 bytes
-    bne @clr_page2
+    dey
+    bpl @clr_col
+    dex
+    bpl @clr_row
 
     ; 2. Validate screen index and fetch object count
     ldx bs_screen_id
     cpx #WORLD_SCREENS_COUNT
-    bcc @valid_screen_id
-    rts
-
-@valid_screen_id
+    bcs @no_objects
     lda screens_obj_count,x
     sta bs_obj_count
     bne @has_objects
-    rts
+@no_objects
+    jmp @strip_done
 
 @has_objects
+
     ; Setup source pointers for object lists
     lda screens_coords_lo,x
     sta @fetch_coords+1
@@ -2105,42 +2133,87 @@ calc_energy_frames
     lda screens_codes_hi,x
     sta @fetch_code+2
 
-    lda #0
-    sta bs_obj_idx
+    ldy #0
+    sty bs_obj_idx
 
-@obj_loop
-    ; Check if this object is destroyed (screen_obj_destroyed bitmask)
-    ldx bs_screen_id
-    lda bs_obj_idx
-    jsr is_obj_destroyed
-    beq @obj_alive
-@skip_obj
-    jmp @next_obj               ; Destroyed or invalid -> skip baking!
-
-@obj_alive
-    ldy bs_obj_idx
+@obj_loop                       ; Y = object index
 @fetch_coords
     lda $FFFF,y
     sta bs_packed_xy
 
-@fetch_code
-    lda $FFFF,y
-    sta bs_obj_code
-    tax
+    ; Unpack X: ((packed_xy & $1F) * 2)
+    and #$1F
+    asl
+    cmp bs_strip_end
+    bcs @next_obj               ; Starts right of the strip
+    sta bs_obj_x
 
-    ; Fetch dimensions and flags
+@fetch_code
+    ldx $FFFF,y                 ; X = object code
+    clc
+    adc obj_type_width,x
+    sec
+    sbc bs_strip_col
+    bcc @next_obj               ; Ends left of the strip
+    beq @next_obj
+
+    ; Last object column inside the strip: min(width, strip_end - x)
+    lda bs_strip_end
+    sec
+    sbc bs_obj_x
+    cmp obj_type_width,x
+    bcc @end_ok
+    lda obj_type_width,x
+@end_ok
+    sta bs_c_end
+
+    ; First object column inside the strip: max(0, strip_col - x)
+    lda bs_strip_col
+    sec
+    sbc bs_obj_x
+    bcs @start_ok
+    lda #0
+@start_ok
+    sta bs_c_start
+
+    ; Skip objects destroyed by fire or collected
+    stx bs_obj_code
+    ldx bs_screen_id
+    tya
+    jsr is_obj_destroyed
+    bne @next_obj
+
+    ldx bs_obj_code
+    jsr draw_object_slice
+
+@next_obj
+    inc bs_obj_idx
+    ldy bs_obj_idx
+    cpy bs_obj_count
+    bcc @obj_loop
+
+@strip_done
+    lda bs_strip_end
+    sta bs_strip_col
+    cmp #40                     ; Carry SET when all 40 columns are ready
+    rts
+.endp
+
+; ------------------------------------------------------------------------------
+; draw_object_slice — Draws columns bs_c_start..bs_c_end-1 of one object.
+; Input: X = object code, bs_obj_x, bs_packed_xy
+; ------------------------------------------------------------------------------
+.proc draw_object_slice
     lda obj_type_width,x
     sta bs_obj_w
-    beq @skip_obj
     lda obj_type_height,x
-    sta bs_obj_h
-    beq @skip_obj
+    beq @done
+    sta bs_rows_left
 
     lda obj_type_flags,x
     and #$07
     sta bs_obj_mask             ; bit 0=blocking, bit 1=interactive, bit 2=secret
 
-    ; Fetch tile data pointer into PTR_COLL
     lda obj_type_tiles_lo,x
     sta PTR_COLL
     lda obj_type_tiles_hi,x
@@ -2153,91 +2226,70 @@ calc_energy_frames
     lsr
     lsr
     and #$0E
-    sta bs_obj_y
-
-    ; Unpack X: ((packed_xy & $1F) * 2)
-    lda bs_packed_xy
-    and #$1F
-    asl
-    sta bs_obj_x
-
-    ; Render object rows (0..h-1)
-    lda #0
-    sta bs_r_idx
+    tax                         ; X = target row
 
 @row_loop
-    lda bs_obj_y
-    clc
-    adc bs_r_idx
-    cmp #11
-    bcs @obj_done               ; row >= 11 -> beyond screen height
+    cpx #11
+    bcs @done                   ; Beyond screen height
+    lda bs_obj_x
+    jsr set_row_ptrs            ; Same Y now indexes tile data and both buffers
 
-    tax                         ; X = target_row (0..10)
-    lda bs_target_vram
+    ldy bs_c_start
+@col_loop
+    lda (PTR_COLL),y
+    beq @skip_tile
+    sta (PTR_DST),y
+    lda (PTR_BLK),y
+    ora bs_obj_mask
+    sta (PTR_BLK),y
+@skip_tile
+    iny
+    cpy bs_c_end
+    bcc @col_loop
+
+    ; Next row of tile data
+    lda PTR_COLL
+    clc
+    adc bs_obj_w
+    sta PTR_COLL
+    bcc @no_carry
+    inc PTR_COLL+1
+@no_carry
+    inx
+    dec bs_rows_left
+    bne @row_loop
+@done
+    rts
+.endp
+
+; ------------------------------------------------------------------------------
+; set_row_ptrs — PTR_DST / PTR_BLK = staging buffers + row X * 40 + column A
+; Clobbers: A
+; ------------------------------------------------------------------------------
+.proc set_row_ptrs
     clc
     adc screen40_row_offsets_lo,x
+    sta bs_row_offset
+    lda screen40_row_offsets_hi,x
+    adc #0
+    sta bs_row_offset+1
+
+    lda bs_target_vram
+    clc
+    adc bs_row_offset
     sta PTR_DST
     lda bs_target_vram+1
-    adc screen40_row_offsets_hi,x
+    adc bs_row_offset+1
     sta PTR_DST+1
 
     lda bs_target_blk
     clc
-    adc screen40_row_offsets_lo,x
+    adc bs_row_offset
     sta PTR_BLK
     lda bs_target_blk+1
-    adc screen40_row_offsets_hi,x
+    adc bs_row_offset+1
     sta PTR_BLK+1
-
-    lda #0
-    sta bs_c_idx
-
-@col_loop
-    ldy #0
-    lda (PTR_COLL),y
-    inc PTR_COLL
-    bne @no_coll_c
-    inc PTR_COLL+1
-@no_coll_c
-    tax                         ; X = tile byte
-    beq @skip_tile_draw
-
-    lda bs_obj_x
-    clc
-    adc bs_c_idx
-    cmp #40
-    bcs @skip_tile_draw         ; col >= 40 -> beyond screen width
-    tay                         ; Y = target column (0..39)
-
-    txa
-    sta (PTR_DST),y             ; Store tile into VRAM staging buffer
-
-    lda bs_obj_mask
-    beq @skip_tile_draw
-    ora (PTR_BLK),y
-    sta (PTR_BLK),y             ; Store collision mask into BLK staging buffer
-
-@skip_tile_draw
-    inc bs_c_idx
-    lda bs_c_idx
-    cmp bs_obj_w
-    bcc @col_loop
-
-    inc bs_r_idx
-    lda bs_r_idx
-    cmp bs_obj_h
-    bcc @row_loop
-
-@obj_done
-@next_obj
-    inc bs_obj_idx
-    lda bs_obj_idx
-    cmp bs_obj_count
-    bcc @obj_loop_jmp
     rts
-
-@obj_loop_jmp
-    jmp @obj_loop
 .endp
 
 ; ==============================================================================
@@ -2408,7 +2460,10 @@ init_level_screens
     ; Advance level_screen_pos to 1 for incoming stream
     inc level_screen_pos
     jsr setup_incoming_screen_ptr
-    jsr execute_pending_bake
+    ldx incoming_screen_id
+    jsr bake_screen             ; No frame deadline here: bake the whole screen at once
+    lda #0
+    sta bake_pending
 
     ; Prefill right margin (cols 44..47) with cols 0..3 of screen 1 (96-byte stride)
     lda incoming_screen_ptr
@@ -2548,14 +2603,18 @@ setup_incoming_screen_ptr
 
 ; ==============================================================================
 ; EXECUTE_PENDING_BAKE
-; If bake_pending == 1, dynamically renders the incoming screen into its
-; staging buffers during an idle frame (outside coarse scroll steps).
-; Clobbers: A, X, Y, ZP_TMP, PTR_DST, PTR_BLK, PTR_COLL
+; Bakes one strip of the incoming screen per frame while bake_pending is set, so a screen
+; change does not overrun the TV frame. The first strip is ready before the scroll step that
+; streams column 0, and later strips stay ahead even at SCROLL_MAX_SPEED.
+; bake_pending: 0 = idle, 1 = bake requested, 2 = in progress
+; Clobbers: A, X, Y, PTR_DST, PTR_BLK, PTR_COLL
 ; ==============================================================================
 execute_pending_bake
     lda bake_pending
     beq @epb_done
-    lda #0
+    cmp #2
+    beq @epb_next_strip
+    lda #2
     sta bake_pending
 
     lda incoming_screen_vram_ptr
@@ -2569,7 +2628,13 @@ execute_pending_bake
     sta PTR_BLK+1
 
     ldx incoming_screen_id
-    jsr bake_screen
+    jsr begin_bake
+
+@epb_next_strip
+    jsr bake_strip
+    bcc @epb_done
+    lda #0
+    sta bake_pending
 
 @epb_done
     rts
@@ -3006,7 +3071,7 @@ cur_left_screen_id       dta 0
 incoming_screen_vram_ptr dta a(0)
 incoming_screen_blk_ptr  dta a(0)
 incoming_screen_id       dta 0
-bake_pending             dta 0           ; 1 = deferred bake_screen pending
+bake_pending             dta 0           ; Incoming screen: 0 = ready, 1 = bake requested, 2 = in progress
 
 ; Dynamic Screen Baking Workspace Variables
 bs_screen_id             dta 0
@@ -3017,12 +3082,15 @@ bs_target_blk            dta a(0)
 bs_packed_xy             dta 0
 bs_obj_code              dta 0
 bs_obj_w                 dta 0
-bs_obj_h                 dta 0
 bs_obj_mask              dta 0
 bs_obj_x                 dta 0
-bs_obj_y                 dta 0
-bs_r_idx                 dta 0
-bs_c_idx                 dta 0
+bs_strip_col             dta 0           ; First column of the strip being baked
+bs_strip_width           dta 0           ; Columns per strip
+bs_strip_end             dta 0           ; Column after the strip
+bs_c_start               dta 0           ; Object columns inside the strip: start..end-1
+bs_c_end                 dta 0
+bs_rows_left             dta 0
+bs_row_offset            dta a(0)
 
 ; --- Game Substate Variables ---
 SUBSTATE_LEVEL_NAME      = 0

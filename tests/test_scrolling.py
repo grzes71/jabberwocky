@@ -471,7 +471,7 @@ def test_clear_action_pmg_clears_ghost_dragon_across_whole_buffer(project_root: 
 
 def test_screen_transition_defers_bake_and_executes_in_idle_frame(project_root: Path, labels: Dict[str, int]):
     """Test that when a screen finishes streaming, bake_screen is deferred via bake_pending=1
-    and only executed when execute_pending_bake is called.
+    and only executed, strip by strip, when execute_pending_bake is called.
     """
     xex_path = project_root / "jabberwocky.xex"
     mpu = MPU()
@@ -496,8 +496,10 @@ def test_screen_transition_defers_bake_and_executes_in_idle_frame(project_root: 
     # Verify that bake_pending is set to 1 (deferred bake request)
     assert mpu.memory[labels["BAKE_PENDING"]] == 1
 
-    # Now simulate the idle frame executing the pending bake
-    run_subroutine(mpu, labels["EXECUTE_PENDING_BAKE"])
+    # Now simulate the following frames, each baking one strip of the screen
+    for _ in range(40 // labels["BAKE_STRIP_COLS"]):
+        assert mpu.memory[labels["BAKE_PENDING"]] != 0
+        run_subroutine(mpu, labels["EXECUTE_PENDING_BAKE"])
 
     # Verify that bake_pending is cleared to 0
     assert mpu.memory[labels["BAKE_PENDING"]] == 0
