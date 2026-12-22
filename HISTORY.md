@@ -2,6 +2,24 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-22] - Przeciwnicy w Labirynt Studio
+
+- **Labirynt Studio**:
+  - [labirynt_studio/ui/labyrinths_widget.py](labirynt_studio/ui/labyrinths_widget.py): Pod listą „Ekrany w labiryncie” można przypisać do zaznaczonej pozycji przeciwnika i jego szybkość (wolno, średnio, szybko). Lista pokazuje przypisanie przy nazwie ekranu.
+  - [labirynt_studio/model/models.py](labirynt_studio/model/models.py): Przeciwnik należy do pozycji w labiryncie i przesuwa się razem z ekranem. Ten sam ekran może mieć w różnych miejscach różnych przeciwników.
+  - [labirynt_studio/io/enemies_loader.py](labirynt_studio/io/enemies_loader.py): Lista przeciwników pochodzi z [sprites/enemies-2bit.sprite.json](sprites/enemies-2bit.sprite.json). Ścieżkę można zmienić w oknie „Konfiguruj zasoby” lub opcją `--enemies`.
+  - [labirynt_studio/io/project_io.py](labirynt_studio/io/project_io.py): Zapis w labiryncie jako `enemies` z polami `position`, `enemy` i `speed`. Lista `screens` zachowuje dotychczasowy format.
+  - [labirynt_studio/validation/validator.py](labirynt_studio/validation/validator.py): Błąd, gdy przypisanego przeciwnika nie ma w pliku sprite'ów.
+  - [labirynt_studio/ui/main_window.py](labirynt_studio/ui/main_window.py): Usunięcie lub zmiana nazwy ekranu od razu odświeża listę ekranów w labiryncie.
+- **Testy automatyczne**:
+  - [tests/test_labyrinth_enemies.py](tests/test_labyrinth_enemies.py): Model, zapis i odczyt, walidacja oraz kontrolki.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis przypisywania przeciwników.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem. Gra jeszcze nie używa przeciwników.
+  - Pełny zestaw testów: 456/456 zakończone sukcesem.
+
+
 ## [2026-12-22] - Kolorowy ogień smoka
 
 - **Silnik gry**:

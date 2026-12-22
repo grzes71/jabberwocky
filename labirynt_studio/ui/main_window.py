@@ -14,6 +14,7 @@ from ..model.models import Project, Screen, ObjectInstance
 from ..rendering.charset import Charset
 from ..rendering.palette import AtariPalette
 from ..rendering.renderer import AtariRenderer
+from ..io.enemies_loader import EnemiesLibrary
 from ..io.objects_loader import ObjectsLibrary
 from ..io.project_io import load_project_from_yaml, save_project_to_yaml
 from ..validation.validator import ProjectValidator
@@ -32,6 +33,7 @@ class MainWindow(QMainWindow):
         objects_path: str = "world/objects.yaml",
         colors_path: str = "world/colors.yaml",
         charset_path: str = "fonts/game.fnt",
+        enemies_path: str = "sprites/enemies-2bit.sprite.json",
         project_path: Optional[str] = None,
         parent: Optional[QWidget] = None
     ):
@@ -44,17 +46,18 @@ class MainWindow(QMainWindow):
 
         # Inicjalizacja podsystemów
         self.objects_lib = ObjectsLibrary()
+        self.enemies_lib = EnemiesLibrary()
         self.palette = AtariPalette()
         self.charset = Charset()
         self.renderer = AtariRenderer(self.charset, self.palette)
         self.undo_stack = QUndoStack(self)
-        self.validator = ProjectValidator(self.objects_lib)
+        self.validator = ProjectValidator(self.objects_lib, self.enemies_lib)
 
         # Model projektu
         self.project = Project()
 
         # Wczytanie zasobów
-        self.load_resources(objects_path, colors_path, charset_path)
+        self.load_resources(objects_path, colors_path, charset_path, enemies_path)
 
         # Inicjalizacja GUI
         self._init_ui()
@@ -65,17 +68,19 @@ class MainWindow(QMainWindow):
         else:
             self._create_default_project()
 
-    def load_resources(self, obj_p: str, col_p: str, chr_p: str) -> bool:
+    def load_resources(self, obj_p: str, col_p: str, chr_p: str, enm_p: str) -> bool:
         """Ładuje lub przeładowuje pliki zasobów."""
         ok_obj = self.objects_lib.load(obj_p)
         ok_col = self.palette.load(col_p)
         ok_chr = self.charset.load(chr_p)
+        ok_enm = self.enemies_lib.load(enm_p)
 
         self.project.resources.objects = obj_p
         self.project.resources.colors = col_p
         self.project.resources.charset = chr_p
+        self.project.resources.enemies = enm_p
 
-        return ok_obj and ok_col and ok_chr
+        return ok_obj and ok_col and ok_chr and ok_enm
 
     def _create_default_project(self):
         """Tworzy czysty projekt z jednym ekranem startowym FOREST_01."""
@@ -139,7 +144,9 @@ class MainWindow(QMainWindow):
         # Prawy dok dolny: Labirynty
         self.labyrinths_dock = QDockWidget("Labirynty", self)
         self.labyrinths_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
-        self.labyrinths_widget = LabyrinthsWidget(self.project, self)
+        self.labyrinths_widget = LabyrinthsWidget(self.project, self.enemies_lib, self)
+        # Usunięcie lub zmiana nazwy ekranu zmienia też listę ekranów w labiryncie
+        self.screens_widget.screens_changed.connect(lambda: self.labyrinths_widget.refresh())
         self.labyrinths_widget.screen_requested.connect(self._activate_screen)
         self.labyrinths_widget.labyrinths_changed.connect(self._on_structure_changed)
         self.labyrinths_dock.setWidget(self.labyrinths_widget)
@@ -477,8 +484,9 @@ class MainWindow(QMainWindow):
         obj_p = (base_dir / proj.resources.objects).resolve()
         col_p = (base_dir / proj.resources.colors).resolve()
         chr_p = (base_dir / proj.resources.charset).resolve()
+        enm_p = (base_dir / proj.resources.enemies).resolve()
 
-        self.load_resources(str(obj_p), str(col_p), str(chr_p))
+        self.load_resources(str(obj_p), str(col_p), str(chr_p), str(enm_p))
         self.palette_widget.refresh()
 
         self.screens_widget.set_project(self.project)
@@ -521,12 +529,14 @@ class MainWindow(QMainWindow):
             objects_path=self.project.resources.objects,
             colors_path=self.project.resources.colors,
             charset_path=self.project.resources.charset,
+            enemies_path=self.project.resources.enemies,
             parent=self
         )
         if dlg.exec():
-            obj_p, col_p, chr_p = dlg.get_paths()
-            self.load_resources(obj_p, col_p, chr_p)
+            self.load_resources(*dlg.get_paths())
             self.palette_widget.refresh()
+            self.labyrinths_widget.refresh()
+            self._run_validation()
             self.canvas.update()
             self._set_dirty(True)
             self._run_validation()

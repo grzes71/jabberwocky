@@ -4,10 +4,13 @@ from typing import Optional, Set, Tuple
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, 
     QPushButton, QInputDialog, QMessageBox, QLabel, QSplitter,
-    QDialog, QFormLayout, QLineEdit, QDialogButtonBox
+    QDialog, QFormLayout, QLineEdit, QDialogButtonBox, QComboBox
 )
 from PySide6.QtCore import Qt, Signal
-from ..model.models import Project, Labyrinth
+from ..io.enemies_loader import EnemiesLibrary
+from ..model.models import ENEMY_SPEEDS, EnemyAssignment, Labyrinth, Project
+
+SPEED_NAMES = dict(zip(ENEMY_SPEEDS, ("wolno", "średnio", "szybko")))
 
 
 class LabyrinthDialog(QDialog):
@@ -75,9 +78,11 @@ class LabyrinthsWidget(QWidget):
     screen_requested = Signal(str)  # Emituje ID ekranu do załadowania na płótnie
     labyrinths_changed = Signal()
 
-    def __init__(self, project: Project, parent: Optional[QWidget] = None):
+    def __init__(self, project: Project, enemies_lib: Optional[EnemiesLibrary] = None,
+                 parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.project = project
+        self.enemies_lib = enemies_lib or EnemiesLibrary()
         self._init_ui()
 
     def _init_ui(self):
@@ -131,6 +136,7 @@ class LabyrinthsWidget(QWidget):
 
         self.screen_list = QListWidget()
         self.screen_list.itemDoubleClicked.connect(self._on_screen_double_clicked)
+        self.screen_list.currentRowChanged.connect(self._sync_enemy_controls)
         bot_layout.addWidget(self.screen_list)
 
         screen_btns = QHBoxLayout()
@@ -148,6 +154,20 @@ class LabyrinthsWidget(QWidget):
         screen_btns.addWidget(self.btn_up)
         screen_btns.addWidget(self.btn_down)
         bot_layout.addLayout(screen_btns)
+
+        # Przeciwnik na zaznaczonej pozycji (najwyżej jeden)
+        enemy_form = QFormLayout()
+        self.enemy_combo = QComboBox()
+        self.enemy_combo.setToolTip("Przeciwnik, który pojawi się na zaznaczonej pozycji labiryntu")
+        self.enemy_combo.currentIndexChanged.connect(self._on_enemy_edited)
+        self.speed_combo = QComboBox()
+        self.speed_combo.setToolTip("Szybkość lotu przeciwnika z prawej do lewej")
+        for speed, name in SPEED_NAMES.items():
+            self.speed_combo.addItem(name, speed)
+        self.speed_combo.currentIndexChanged.connect(self._on_enemy_edited)
+        enemy_form.addRow("Przeciwnik:", self.enemy_combo)
+        enemy_form.addRow("Szybkość:", self.speed_combo)
+        bot_layout.addLayout(enemy_form)
 
         splitter.addWidget(bot_widget)
         layout.addWidget(splitter)
@@ -183,6 +203,7 @@ class LabyrinthsWidget(QWidget):
             self.lab_list.setCurrentRow(0)
         else:
             self.screen_list.clear()
+            self._sync_enemy_controls()
 
     def _get_current_lab(self) -> Optional[Labyrinth]:
         cur = self.lab_list.currentItem()
@@ -193,16 +214,54 @@ class LabyrinthsWidget(QWidget):
 
     def _on_lab_selected(self, current: Optional[QListWidgetItem], previous: Optional[QListWidgetItem]):
         self.screen_list.clear()
-        if not current:
-            return
-        lab = self._get_current_lab()
+        lab = self._get_current_lab() if current else None
+        if lab:
+            for position, sid in enumerate(lab.screens):
+                item = QListWidgetItem(self._screen_label(lab, position))
+                item.setData(Qt.ItemDataRole.UserRole, sid)
+                self.screen_list.addItem(item)
+        self._sync_enemy_controls()
+
+    def _screen_label(self, lab: Labyrinth, position: int) -> str:
+        sid, enemy = lab.screens[position], lab.enemies[position]
+        if not enemy:
+            return sid
+        return f"{sid} — {self.enemies_lib.name_of(enemy.enemy)}, {SPEED_NAMES[enemy.speed]}"
+
+    def _current_position(self) -> Tuple[Optional[Labyrinth], int]:
+        lab, row = self._get_current_lab(), self.screen_list.currentRow()
+        return (lab, row) if lab and 0 <= row < len(lab.screens) else (None, -1)
+
+    def _sync_enemy_controls(self, *_):
+        """Pokazuje w kontrolkach przeciwnika z zaznaczonej pozycji."""
+        lab, row = self._current_position()
+        enemy = lab.enemies[row] if lab else None
+
+        self.enemy_combo.blockSignals(True)
+        self.speed_combo.blockSignals(True)
+        self.enemy_combo.clear()
+        self.enemy_combo.addItem("brak", None)
+        for enemy_id, name in self.enemies_lib.names.items():
+            self.enemy_combo.addItem(name, enemy_id)
+        if enemy:
+            if enemy.enemy not in self.enemies_lib.names:
+                self.enemy_combo.addItem(self.enemies_lib.name_of(enemy.enemy), enemy.enemy)
+            self.enemy_combo.setCurrentIndex(self.enemy_combo.findData(enemy.enemy))
+        self.speed_combo.setCurrentIndex(self.speed_combo.findData(enemy.speed if enemy else "medium"))
+        self.enemy_combo.setEnabled(lab is not None)
+        self.speed_combo.setEnabled(enemy is not None)
+        self.enemy_combo.blockSignals(False)
+        self.speed_combo.blockSignals(False)
+
+    def _on_enemy_edited(self, *_):
+        lab, row = self._current_position()
         if not lab:
             return
-
-        for sid in lab.screens:
-            item = QListWidgetItem(sid)
-            item.setData(Qt.ItemDataRole.UserRole, sid)
-            self.screen_list.addItem(item)
+        enemy_id = self.enemy_combo.currentData()
+        lab.set_enemy(row, None if enemy_id is None else EnemyAssignment(enemy_id, self.speed_combo.currentData()))
+        self.screen_list.item(row).setText(self._screen_label(lab, row))
+        self._sync_enemy_controls()
+        self.labyrinths_changed.emit()
 
     def _on_lab_double_clicked(self, item: QListWidgetItem):
         self._rename_labyrinth()
@@ -295,7 +354,7 @@ class LabyrinthsWidget(QWidget):
             "Wybierz ekran:", all_screen_ids, 0, False
         )
         if ok and chosen_id:
-            lab.screens.append(chosen_id)
+            lab.add_screen(chosen_id)
             self._on_lab_selected(self.lab_list.currentItem(), None)
             self.labyrinths_changed.emit()
 
@@ -303,7 +362,7 @@ class LabyrinthsWidget(QWidget):
         lab = self._get_current_lab()
         cur_row = self.screen_list.currentRow()
         if lab and 0 <= cur_row < len(lab.screens):
-            lab.screens.pop(cur_row)
+            lab.remove_screen_at(cur_row)
             self._on_lab_selected(self.lab_list.currentItem(), None)
             self.labyrinths_changed.emit()
 
@@ -311,7 +370,7 @@ class LabyrinthsWidget(QWidget):
         lab = self._get_current_lab()
         row = self.screen_list.currentRow()
         if lab and row > 0:
-            lab.screens[row - 1], lab.screens[row] = lab.screens[row], lab.screens[row - 1]
+            lab.swap_screens(row - 1, row)
             self._on_lab_selected(self.lab_list.currentItem(), None)
             self.screen_list.setCurrentRow(row - 1)
             self.labyrinths_changed.emit()
@@ -320,7 +379,7 @@ class LabyrinthsWidget(QWidget):
         lab = self._get_current_lab()
         row = self.screen_list.currentRow()
         if lab and 0 <= row < len(lab.screens) - 1:
-            lab.screens[row], lab.screens[row + 1] = lab.screens[row + 1], lab.screens[row]
+            lab.swap_screens(row, row + 1)
             self._on_lab_selected(self.lab_list.currentItem(), None)
             self.screen_list.setCurrentRow(row + 1)
             self.labyrinths_changed.emit()

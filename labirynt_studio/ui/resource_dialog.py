@@ -1,4 +1,4 @@
-"""Okno dialogowe wyboru i konfiguracji ścieżek do zasobów (objects, colors, charset)."""
+"""Okno dialogowe wyboru i konfiguracji ścieżek do zasobów (objects, colors, charset, enemies)."""
 
 from pathlib import Path
 from typing import Optional, Tuple
@@ -14,15 +14,16 @@ class ResourceDialog(QDialog):
         objects_path: str = "world/objects.yaml",
         colors_path: str = "world/colors.yaml",
         charset_path: str = "fonts/game.fnt",
+        enemies_path: str = "sprites/enemies-2bit.sprite.json",
         parent: Optional[QDialog] = None
     ):
         super().__init__(parent)
         self.setWindowTitle("Konfiguracja zasobów projektu")
         self.resize(560, 200)
 
-        self._init_ui(objects_path, colors_path, charset_path)
+        self._init_ui(objects_path, colors_path, charset_path, enemies_path)
 
-    def _init_ui(self, obj_p: str, col_p: str, chr_p: str):
+    def _init_ui(self, obj_p: str, col_p: str, chr_p: str, enm_p: str):
         layout = QVBoxLayout(self)
         grid = QGridLayout()
 
@@ -50,6 +51,14 @@ class ResourceDialog(QDialog):
         btn_chr.clicked.connect(self._browse_charset)
         grid.addWidget(btn_chr, 2, 2)
 
+        # Enemies
+        grid.addWidget(QLabel("Przeciwnicy (Sprite Studio):"), 3, 0)
+        self.enemies_edit = QLineEdit(enm_p)
+        grid.addWidget(self.enemies_edit, 3, 1)
+        btn_enm = QPushButton("Przeglądaj...")
+        btn_enm.clicked.connect(self._browse_enemies)
+        grid.addWidget(btn_enm, 3, 2)
+
         layout.addLayout(grid)
 
         self.buttons = QDialogButtonBox(
@@ -74,10 +83,16 @@ class ResourceDialog(QDialog):
         if f:
             self.charset_edit.setText(f)
 
+    def _browse_enemies(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Wybierz plik przeciwników", "", "Sprite Studio (*.json)")
+        if f:
+            self.enemies_edit.setText(f)
+
     def _validate_and_accept(self):
         p_obj = Path(self.objects_edit.text().strip())
         p_col = Path(self.colors_edit.text().strip())
         p_chr = Path(self.charset_edit.text().strip())
+        p_enm = Path(self.enemies_edit.text().strip())
 
         missing = []
         if not p_obj.exists():
@@ -86,6 +101,8 @@ class ResourceDialog(QDialog):
             missing.append(f"Nie odnaleziono pliku kolorów: {p_col}")
         if not p_chr.exists():
             missing.append(f"Nie odnaleziono pliku charsetu: {p_chr}")
+        if not p_enm.exists():
+            missing.append(f"Nie odnaleziono pliku przeciwników: {p_enm}")
 
         if missing:
             QMessageBox.warning(self, "Brakujące pliki", "\n".join(missing))
@@ -93,9 +110,10 @@ class ResourceDialog(QDialog):
 
         self.accept()
 
-    def get_paths(self) -> Tuple[str, str, str]:
+    def get_paths(self) -> Tuple[str, str, str, str]:
         return (
             self.objects_edit.text().strip(),
             self.colors_edit.text().strip(),
             self.charset_edit.text().strip(),
+            self.enemies_edit.text().strip(),
         )

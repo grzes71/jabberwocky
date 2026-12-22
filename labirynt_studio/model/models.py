@@ -1,7 +1,7 @@
 """Struktury danych modelu dla Labirynt Studio."""
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Union
 from .packing import pack_xy, unpack_xy, SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHARS
 
 
@@ -127,11 +127,49 @@ class Screen:
 
 
 
+ENEMY_SPEEDS = ("slow", "medium", "fast")
+
+
+@dataclass(frozen=True)
+class EnemyAssignment:
+    """Przeciwnik na jednej pozycji labiryntu: ID sprite'a i szybkość lotu."""
+    enemy: Union[int, str]
+    speed: str = "medium"
+
+
 @dataclass
 class Labyrinth:
     id: str
     name: str = ""
     screens: List[str] = field(default_factory=list)
+    # Przeciwnicy na kolejnych pozycjach. Ten sam ekran może wystąpić kilka razy, za każdym razem z innym.
+    enemies: List[Optional[EnemyAssignment]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self._align_enemies()
+
+    def _align_enemies(self) -> None:
+        missing = len(self.screens) - len(self.enemies)
+        self.enemies = self.enemies[:len(self.screens)] + [None] * max(0, missing)
+
+    def set_enemy(self, position: int, enemy: Optional[EnemyAssignment]) -> None:
+        self._align_enemies()
+        self.enemies[position] = enemy
+
+    def add_screen(self, screen_id: str) -> None:
+        self._align_enemies()
+        self.screens.append(screen_id)
+        self.enemies.append(None)
+
+    def remove_screen_at(self, position: int) -> None:
+        self._align_enemies()
+        self.screens.pop(position)
+        self.enemies.pop(position)
+
+    def swap_screens(self, first: int, second: int) -> None:
+        self._align_enemies()
+        for items in (self.screens, self.enemies):
+            items[first], items[second] = items[second], items[first]
 
 
 @dataclass
@@ -139,6 +177,7 @@ class ProjectResources:
     objects: str = "objects.yaml"
     colors: str = "colors.yaml"
     charset: str = "game.fnt"
+    enemies: str = "../sprites/enemies-2bit.sprite.json"
 
 
 @dataclass
@@ -163,7 +202,9 @@ class Project:
                 self.screens.pop(idx)
                 # Usunięcie odwołań z labiryntów
                 for lab in self.labyrinths:
-                    lab.screens = [sid for sid in lab.screens if sid != screen_id]
+                    for position in reversed(range(len(lab.screens))):
+                        if lab.screens[position] == screen_id:
+                            lab.remove_screen_at(position)
                 return True
         return False
 
