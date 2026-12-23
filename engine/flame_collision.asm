@@ -112,6 +112,8 @@ fc_cur_vram_x           dta 0
 
 fc_erase_r              dta 0
 fc_erase_c              dta 0
+fc_tile_idx             dta 0           ; Index of the current cell in the tile map
+vbi_busy                dta 0           ; 1 while the gameplay part of vblank_game runs
 fc_buf_vram             dta a(0)
 fc_buf_blk              dta a(0)
 fc_cur_obj_flags        dta 0
@@ -128,7 +130,6 @@ fc_secret_collected     dta 0
 fc_cur_row_idx          dta 0
 fc_chk_r                dta 0
 fc_chk_r_end            dta 0
-fc_chk_c                dta 0
 fc_chk_c_start          dta 0
 fc_chk_c_end            dta 0
 fc_erase_row_idx        dta 0
@@ -477,14 +478,6 @@ fc_energy_cnt           dta 0
     sta fc_obj_idx
 
 @obj_loop
-    ; --- Check if already destroyed ---
-    ldx fc_screen_id
-    lda fc_obj_idx
-    jsr is_obj_destroyed
-    beq @not_destroyed
-    jmp @next_obj               ; Already destroyed -> skip!
-
-@not_destroyed
     ; --- Fetch packed coordinates and object code (4 cycles each!) ---
     ldy fc_obj_idx
 @fetch_coords
@@ -497,6 +490,8 @@ fc_energy_cnt           dta 0
     lsr
     lsr
     and #$0E
+    cmp fc_flame_row_max_p1
+    bcs @skip_to_next           ; Top edge below the flame: the cheapest test goes first
     sta fc_cur_obj_y
 
     ; Fetch code & size
@@ -507,37 +502,31 @@ fc_energy_cnt           dta 0
 
     ; Only objects with blocking=true (bit 0) can be destroyed by fire
     lda obj_type_flags,x
-    sta fc_cur_obj_flags
-    and #$01
-    beq @skip_to_next
+    lsr
+    bcc @skip_to_next
 
-    lda obj_type_width,x
-    sta fc_cur_obj_w
-    lda obj_type_height,x
-    sta fc_cur_obj_h
-
-    ; If width or height is 0, skip
-    lda fc_cur_obj_w
-    beq @skip_to_next
-    lda fc_cur_obj_h
-    bne @check_vert
-
-@skip_to_next
-    jmp @next_obj
-
-@check_vert
     ; --- Fast Vertical Overlap Test ---
-    ; Condition: fc_cur_obj_y <= fc_flame_row_max AND fc_cur_obj_y + fc_cur_obj_h > fc_flame_row_min
-    lda fc_cur_obj_y
-    cmp fc_flame_row_max_p1
-    bcs @skip_to_next           ; Top edge below flame bottom -> no overlap
-
+    ; The top edge has been tested above, now fc_cur_obj_y + height > fc_flame_row_min
+    lda obj_type_height,x
+    beq @skip_to_next
+    sta fc_cur_obj_h
     clc
-    adc fc_cur_obj_h
+    adc fc_cur_obj_y
     cmp fc_flame_row_min
     bcc @skip_to_next           ; Bottom edge above flame top -> no overlap
     beq @skip_to_next
 
+    lda obj_type_width,x
+    beq @skip_to_next
+    sta fc_cur_obj_w
+    lda obj_type_flags,x
+    sta fc_cur_obj_flags
+    jmp @check_horiz
+
+@skip_to_next
+    jmp @next_obj
+
+@check_horiz
     ; --- Horizontal Overlap Test ---
     ; Unpack X: (packed_xy & $1F) * 2
     lda fc_cur_packed_xy
@@ -578,6 +567,13 @@ fc_energy_cnt           dta 0
     beq @skip_to_next
 
 @check_flame_tiles
+    ; Few objects get this far, so the slower destroyed-flag lookup comes last
+    ldx fc_screen_id
+    lda fc_obj_idx
+    jsr is_obj_destroyed
+    beq @not_destroyed
+    jmp @next_obj
+@not_destroyed
     ; If object has no empty tiles (bit 7 = 0), any bounding-box overlap is a guaranteed hit!
     lda fc_cur_obj_flags
     bmi @flame_has_empty_tiles
@@ -645,23 +641,20 @@ fc_energy_cnt           dta 0
     sta fc_cur_dy
 
     lda fc_chk_c_start
-    sta fc_chk_c
-
-@flame_col_loop
-    lda fc_chk_c
     sec
     sbc fc_cur_vram_x
     tax
     lda fc_cur_dy
     jsr fc_calc_tile_offset
+    ldx fc_chk_c_start
+@flame_col_loop
     lda (PTR_COLL),y
     bne @object_hit             ; Hit non-zero tile!
-
-    lda fc_chk_c
-    cmp fc_chk_c_end
-    bcs @next_flame_row
-    inc fc_chk_c
-    jmp @flame_col_loop
+    iny
+    inx
+    cpx fc_chk_c_end
+    bcc @flame_col_loop
+    beq @flame_col_loop
 
 @next_flame_row
     lda fc_cur_r
@@ -715,6 +708,7 @@ fc_energy_cnt           dta 0
 @flags_solid
     lda #0
     sta fc_erase_r
+    sta fc_tile_idx
 
 @row_loop
     lda fc_cur_obj_y
@@ -740,9 +734,7 @@ fc_energy_cnt           dta 0
     bpl @do_erase_cell
 
     ; Check if tile at (fc_erase_c, fc_erase_r) is non-zero
-    ldx fc_erase_c
-    lda fc_erase_r
-    jsr fc_calc_tile_offset
+    ldy fc_tile_idx
     lda (PTR_COLL),y
     beq @skip_cell              ; If tile == 0, leave background cell alone!
 
@@ -794,6 +786,7 @@ fc_energy_cnt           dta 0
     sta blocking_col9,x
 
 @skip_cell
+    inc fc_tile_idx
     inc fc_erase_c
     lda fc_erase_c
     cmp fc_cur_obj_w
@@ -1761,6 +1754,7 @@ dc_pixel_mask_tbl
 @flags_solid
     lda #0
     sta fc_erase_r
+    sta fc_tile_idx
 
 @row_loop
     lda fc_cur_obj_y
@@ -1796,9 +1790,7 @@ dc_pixel_mask_tbl
     bpl @do_erase_src_cell
 
     ; Check if tile at (fc_erase_c, fc_erase_r) is non-zero
-    ldx fc_erase_c
-    lda fc_erase_r
-    jsr fc_calc_tile_offset
+    ldy fc_tile_idx
     lda (PTR_COLL),y
     beq @skip_col
 
@@ -1814,6 +1806,7 @@ dc_pixel_mask_tbl
     sta (PTR_BLK),y             ; Clear blocking / secret mask
 
 @skip_col
+    inc fc_tile_idx
     inc fc_erase_c
     lda fc_erase_c
     cmp fc_cur_obj_w

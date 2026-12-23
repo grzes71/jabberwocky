@@ -2,6 +2,19 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-23] - Zwolnienia i zawieszenia przy zianiu ogniem
+
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm): `vblank_game` zaznacza trwającą logikę rozgrywki w `vbi_busy`. Gdy przerwanie trwa dłużej niż ramkę, następne odświeża tylko rejestry obrazu. Wcześniej zaczynało przeglądanie obiektów od nowa na tych samych zmiennych, co mogło zawiesić grę.
+  - [engine/flame_collision.asm](engine/flame_collision.asm): `check_single_screen_flame` najpierw odrzuca obiekty spoza wysokości płomienia, a flagę zniszczenia sprawdza na końcu. Indeks kafla w pętlach płomienia i kasowania jest zwiększany, a nie mnożony dla każdej komórki.
+- **Testy automatyczne**:
+  - [tests/test_fire_vbi_overrun.py](tests/test_fire_vbi_overrun.py): Zagnieżdżone przerwanie nie rusza trwającego przeglądania, a przeglądanie bez trafienia mieści się w połowie czasu ramki na każdym levelu.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 496/496 zakończone sukcesem.
+  - Emulator atari800, 80 przelotów na level z ogniem: najdłuższy zastój 2 ramki, żadnego zawieszenia (wcześniej zawieszenia na levelach 3, 4 i 5).
+
+
 ## [2026-12-23] - Proporcje ANTIC 5 w Labirynt Studio
 
 - **Labirynt Studio**:
