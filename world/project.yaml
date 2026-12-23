@@ -2404,14 +2404,8 @@ screens:
     packed_xy: 13
   - code: 108
     packed_xy: 81
-  - code: 150
-    packed_xy: 141
-  - code: 65
-    packed_xy: 143
   - code: 65
     packed_xy: 35
-  - code: 56
-    packed_xy: 177
   - code: 56
     packed_xy: 160
   - code: 117
@@ -2448,6 +2442,36 @@ screens:
     packed_xy: 50
   - code: 139
     packed_xy: 18
+  - code: 51
+    packed_xy: 145
+  - code: 51
+    packed_xy: 111
+  - code: 48
+    packed_xy: 142
+  - code: 48
+    packed_xy: 176
+  - code: 48
+    packed_xy: 178
+  - code: 48
+    packed_xy: 8
+  - code: 48
+    packed_xy: 41
+  - code: 48
+    packed_xy: 39
+  - code: 48
+    packed_xy: 43
+  - code: 51
+    packed_xy: 130
+  - code: 182
+    packed_xy: 141
+  - code: 182
+    packed_xy: 17
+  - code: 182
+    packed_xy: 5
+  - code: 182
+    packed_xy: 12
+  - code: 182
+    packed_xy: 38
 - id: VILLAGE_06
   objects:
   - code: 106
