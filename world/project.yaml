@@ -2689,6 +2689,9 @@ labyrinths:
   - position: 7
     enemy: 1
     speed: slow
+  colors:
+    PF1: 218
+    PF2: 196
 - id: LEVEL_02
   name: 'LEVEL 2 : Brillig Village'
   screens:
@@ -2707,6 +2710,11 @@ labyrinths:
   - position: 7
     enemy: 1
     speed: medium
+  colors:
+    PF0: 246
+    PF1: 250
+    PF2: 180
+    PF3_INV: 116
 - id: LEVEL_03
   name: 'LEVEL 3 : Borogove Vale'
   screens:
@@ -2728,6 +2736,11 @@ labyrinths:
   - position: 6
     enemy: 1
     speed: medium
+  colors:
+    PF0: 246
+    PF1: 234
+    PF2: 180
+    PF3_INV: 102
 - id: LEVEL_04
   name: 'LEVEL 4 : The Wabe'
   screens:
@@ -2770,3 +2783,8 @@ labyrinths:
   - position: 6
     enemy: 1
     speed: fast
+  colors:
+    PF0: 244
+    PF1: 248
+    PF2: 212
+    PF3_INV: 114
