@@ -820,8 +820,6 @@ screens:
   objects:
   - code: 155
     packed_xy: 128
-  - code: 154
-    packed_xy: 131
   - code: 155
     packed_xy: 7
   - code: 95
@@ -832,24 +830,16 @@ screens:
     packed_xy: 6
   - code: 9
     packed_xy: 19
-  - code: 200
-    packed_xy: 139
   - code: 164
     packed_xy: 34
   - code: 182
     packed_xy: 0
-  - code: 182
-    packed_xy: 1
-  - code: 193
-    packed_xy: 137
   - code: 24
     packed_xy: 83
   - code: 118
     packed_xy: 3
   - code: 118
     packed_xy: 4
-  - code: 20
-    packed_xy: 76
   - code: 20
     packed_xy: 2
   - code: 20
@@ -871,17 +861,11 @@ screens:
   - code: 81
     packed_xy: 48
   - code: 208
-    packed_xy: 40
-  - code: 208
     packed_xy: 161
   - code: 81
     packed_xy: 112
   - code: 19
     packed_xy: 177
-  - code: 207
-    packed_xy: 39
-  - code: 207
-    packed_xy: 41
   - code: 207
     packed_xy: 160
   - code: 207
@@ -890,38 +874,16 @@ screens:
     packed_xy: 47
   - code: 126
     packed_xy: 49
-  - code: 15
-    packed_xy: 106
-  - code: 14
-    packed_xy: 105
-  - code: 29
-    packed_xy: 108
-  - code: 152
-    packed_xy: 142
   - code: 152
     packed_xy: 146
   - code: 152
     packed_xy: 10
-  - code: 19
-    packed_xy: 109
-  - code: 29
-    packed_xy: 107
-  - code: 14
-    packed_xy: 69
   - code: 15
     packed_xy: 71
-  - code: 19
-    packed_xy: 70
-  - code: 19
-    packed_xy: 104
   - code: 29
     packed_xy: 72
   - code: 21
     packed_xy: 145
-  - code: 21
-    packed_xy: 113
-  - code: 21
-    packed_xy: 81
   - code: 20
     packed_xy: 79
   - code: 20
@@ -930,8 +892,38 @@ screens:
     packed_xy: 143
   - code: 24
     packed_xy: 11
-  - code: 24
+  - code: 21
+    packed_xy: 81
+  - code: 20
+    packed_xy: 40
+  - code: 14
+    packed_xy: 41
+  - code: 15
+    packed_xy: 39
+  - code: 29
+    packed_xy: 111
+  - code: 20
+    packed_xy: 70
+  - code: 22
+    packed_xy: 76
+  - code: 182
+    packed_xy: 113
+  - code: 192
+    packed_xy: 137
+  - code: 53
+    packed_xy: 108
+  - code: 164
+    packed_xy: 97
+  - code: 6
+    packed_xy: 101
+  - code: 182
     packed_xy: 168
+  - code: 182
+    packed_xy: 12
+  - code: 8
+    packed_xy: 141
+  - code: 8
+    packed_xy: 74
 - id: TOLEM_04
   objects:
   - code: 178
