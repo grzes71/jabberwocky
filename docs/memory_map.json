@@ -23,29 +23,29 @@
   {
     "name": "ENGINE",
     "start_address": "$080B",
-    "end_address": "$1FF1",
-    "size": 6119,
+    "end_address": "$1FB8",
+    "size": 6062,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$1FF2",
+    "start_address": "$1FB9",
     "end_address": "$27FF",
-    "size": 2062,
+    "size": 2119,
     "type": "free"
   },
   {
     "name": "CODE",
     "start_address": "$2800",
-    "end_address": "$3DE2",
-    "size": 5603,
+    "end_address": "$3DE9",
+    "size": 5610,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$3DE3",
+    "start_address": "$3DEA",
     "end_address": "$3FFF",
-    "size": 541,
+    "size": 534,
     "type": "free"
   },
   {
@@ -93,15 +93,15 @@
   {
     "name": "FONT",
     "start_address": "$6800",
-    "end_address": "$8C05",
-    "size": 9222,
+    "end_address": "$8C25",
+    "size": 9254,
     "type": "data"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$8C06",
+    "start_address": "$8C26",
     "end_address": "$8FFF",
-    "size": 1018,
+    "size": 986,
     "type": "free"
   },
   {

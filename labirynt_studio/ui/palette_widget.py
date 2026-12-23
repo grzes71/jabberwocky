@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt, Signal, QSize
 
 from ..io.objects_loader import ObjectsLibrary
+from ..model.models import ObjectDefinition
 from ..rendering.renderer import CHAR_PIXEL_HEIGHT, AtariRenderer
 
 PREVIEW_MARGIN = 10   # Ramka i odstęp wokół podglądu obiektu
@@ -94,6 +95,26 @@ class PaletteWidget(QWidget):
 
         self._populate_list()
 
+    def refresh_colors(self):
+        """Rysuje obiekty w nowych kolorach, bez zmiany wyboru i przewinięcia listy."""
+        for row in range(self.list_widget.count()):
+            item = self.list_widget.item(row)
+            obj = self.objects_lib.get_by_code(item.data(Qt.ItemDataRole.UserRole))
+            if obj:
+                item.setIcon(QIcon(self.renderer.render_object_pixmap(obj, zoom=2)))
+        selected = self.objects_lib.get_by_code(self.selected_code) if self.selected_code is not None else None
+        if selected:
+            self._show_preview(selected)
+
+    def _show_preview(self, obj: ObjectDefinition):
+        # Największe powiększenie do 4x, przy którym obiekt mieści się w ramce
+        space = PREVIEW_HEIGHT - PREVIEW_MARGIN
+        zoom = max(1, min(4, space // (max(1, obj.size.height) * CHAR_PIXEL_HEIGHT)))
+        pix = self.renderer.render_object_pixmap(obj, zoom=zoom)
+        if pix.height() > space:
+            pix = pix.scaledToHeight(space)
+        self.preview_label.setPixmap(pix)
+
     def _populate_list(self):
         self.list_widget.clear()
         search_query = self.search_input.text().strip().lower()
@@ -133,14 +154,7 @@ class PaletteWidget(QWidget):
         obj = self.objects_lib.get_by_code(code)
 
         if obj:
-            # Rysuj podgląd
-            # Największe powiększenie do 4x, przy którym obiekt mieści się w ramce
-            space = PREVIEW_HEIGHT - PREVIEW_MARGIN
-            zoom = max(1, min(4, space // (max(1, obj.size.height) * CHAR_PIXEL_HEIGHT)))
-            pix = self.renderer.render_object_pixmap(obj, zoom=zoom)
-            if pix.height() > space:
-                pix = pix.scaledToHeight(space)
-            self.preview_label.setPixmap(pix)
+            self._show_preview(obj)
 
             flags_str = []
             if obj.flags.blocking:

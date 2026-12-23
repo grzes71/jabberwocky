@@ -245,27 +245,8 @@ level_name_speed        dta 0
     sta SDLSTH
     sta DLISTH
 
-    ; Restore action screen colors from compiled world/colors.yaml
-    lda world_color_pf0
-    sta pal_action_pf0
-    sta COLOR0
-    sta COLPF0
-    lda world_color_pf1
-    sta pal_action_pf1
-    sta COLOR1
-    sta COLPF1
-    lda world_color_pf2
-    sta pal_action_pf2
-    sta COLOR2
-    sta COLPF2
-    lda world_color_pf3
-    sta pal_action_breath
-    sta COLOR3
-    sta COLPF3
-    lda world_color_bk
-    sta pal_action_bk
-    sta COLOR4
-    sta COLBK
+    ; Set the action screen colors of the starting level
+    jsr set_level_colors
 
     ; Set player/missile colors
     lda pal_action_dragon

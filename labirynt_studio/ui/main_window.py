@@ -1,7 +1,7 @@
 """Główne okno aplikacji Labirynt Studio."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QScrollArea,
     QDockWidget, QToolBar, QLabel, QComboBox, QFileDialog,
@@ -148,12 +148,13 @@ class MainWindow(QMainWindow):
         # Prawy dok dolny: Labirynty
         self.labyrinths_dock = QDockWidget("Labirynty", self)
         self.labyrinths_dock.setAllowedAreas(Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea)
-        self.labyrinths_widget = LabyrinthsWidget(self.project, self.enemies_lib, self)
+        self.labyrinths_widget = LabyrinthsWidget(self.project, self.enemies_lib, self, self.palette)
         # Usunięcie lub zmiana nazwy ekranu zmienia też listę ekranów w labiryncie
         self.screens_widget.screens_changed.connect(lambda: self.labyrinths_widget.refresh())
         self.labyrinths_widget.screen_requested.connect(self.screens_widget.select_screen)
         self.labyrinths_widget.preview_requested.connect(self._show_labyrinth_preview)
         self.labyrinths_widget.labyrinths_changed.connect(self._on_structure_changed)
+        self.labyrinths_widget.colors_changed.connect(self._show_colors)
         self.labyrinths_dock.setWidget(self.labyrinths_widget)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.labyrinths_dock)
 
@@ -430,6 +431,11 @@ class MainWindow(QMainWindow):
         else:
             self.status_valid_label.setText(f"Status: {err_cnt} błędów!")
             self.status_valid_label.setStyleSheet("color: #F44336; font-weight: bold;")
+
+    def _show_colors(self, colors: Dict[str, int]):
+        self.palette.set_labyrinth_colors(colors)
+        self.palette_widget.refresh_colors()
+        self.canvas.update()
 
     def _show_labyrinth_preview(self, labyrinth: Labyrinth, position: int):
         preview = LabyrinthPreview(self.project, labyrinth, self.renderer, self.objects_lib, position, self)

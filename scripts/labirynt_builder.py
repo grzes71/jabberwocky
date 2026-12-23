@@ -23,7 +23,7 @@ from labirynt_studio.model.packing import SCREEN_WIDTH_CHARS, SCREEN_HEIGHT_CHAR
 from labirynt_studio.io.enemies_loader import EnemiesLibrary
 from labirynt_studio.io.objects_loader import ObjectsLibrary
 from labirynt_studio.io.project_io import load_project_from_yaml
-from labirynt_studio.model.models import ENEMY_SPEEDS, EnemyAssignment, Labyrinth, ObjectDefinition, Project, Screen
+from labirynt_studio.model.models import ENEMY_SPEEDS, LABYRINTH_COLORS, EnemyAssignment, Labyrinth, ObjectDefinition, Project, Screen
 
 SCREEN_VRAM_SIZE = SCREEN_WIDTH_CHARS * SCREEN_HEIGHT_CHARS  # 40 * 11 = 440 bytes
 MAX_ENEMIES = 63  # 6 bits of the enemy byte
@@ -160,6 +160,7 @@ def generate_world_asm(
     enemies_lib = enemies_lib or EnemiesLibrary()
     if colors is None:
         colors = load_colors(Path("world/colors.yaml"))
+    colors = {**load_colors(None), **colors}
 
     asm: List[str] = []
 
@@ -171,13 +172,14 @@ def generate_world_asm(
 
     # Action Playfield Palette from colors.yaml
     asm.append("; ------------------------------------------------------------------------------")
-    asm.append("; ACTION PLAYFIELD PALETTE (compiled from world/colors.yaml)")
+    asm.append("; ACTION PLAYFIELD PALETTE (compiled from world/project.yaml and world/colors.yaml)")
     asm.append("; ------------------------------------------------------------------------------")
-    asm.append(f"world_color_bk      dta {colors.get('BACKGROUND', 0)}")
-    asm.append(f"world_color_pf0     dta {colors.get('PF0', 20)}")
-    asm.append(f"world_color_pf1     dta {colors.get('PF1', 24)}")
-    asm.append(f"world_color_pf2     dta {colors.get('PF2', 194)}")
-    asm.append(f"world_color_pf3     dta {colors.get('PF3_INV', 130)}")
+    asm.append(f"world_color_bk      dta {colors['BACKGROUND']}")
+    asm.append("; Per labyrinth: own color from project.yaml or the default from colors.yaml")
+    for register in LABYRINTH_COLORS:
+        values = [lab.colors.get(register, colors[register]) for lab in project.labyrinths] or [colors[register]]
+        label = f"labyrinths_color_{register[:3].lower()}"
+        asm.append(f"{label}   dta " + ", ".join(f"${value:02X}" for value in values))
     asm.append("")
 
     # Equates

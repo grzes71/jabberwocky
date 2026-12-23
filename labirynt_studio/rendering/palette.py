@@ -5,6 +5,9 @@ from typing import Dict, List, Tuple, Union
 import yaml
 from PySide6.QtGui import QColor
 
+from sprite_studio.atari_colors import ATARI_PALETTE_RGB
+from ..model.models import LABYRINTH_COLORS
+
 # Domyślne wartości zapasowe
 DEFAULT_RGB_PALETTE: Dict[str, Tuple[int, int, int]] = {
     "BACKGROUND": (0, 0, 0),
@@ -14,12 +17,15 @@ DEFAULT_RGB_PALETTE: Dict[str, Tuple[int, int, int]] = {
     "PF3_INV": (0, 0, 176),
 }
 
+DEFAULT_ATARI_COLORS: Dict[str, int] = {"BACKGROUND": 0, "PF0": 20, "PF1": 24, "PF2": 194, "PF3_INV": 130}
+
 REGISTER_ORDER = ["BACKGROUND", "PF0", "PF1", "PF2", "PF3_INV"]
 
 
 class AtariPalette:
     def __init__(self):
         self.raw_rgb: Dict[str, Tuple[int, int, int]] = dict(DEFAULT_RGB_PALETTE)
+        self.atari_colors: Dict[str, int] = dict(DEFAULT_ATARI_COLORS)  # Domyślne kolory labiryntów
         self.colors: List[QColor] = [QColor(*self.raw_rgb[reg]) for reg in REGISTER_ORDER]
         self.is_loaded = False
 
@@ -51,9 +57,9 @@ class AtariPalette:
                     try:
                         new_atari[reg] = int(data[reg]["atari"]) & 0xFF
                     except (ValueError, TypeError):
-                        new_atari[reg] = 0
+                        new_atari[reg] = DEFAULT_ATARI_COLORS[reg]
                 else:
-                    new_atari[reg] = 0
+                    new_atari[reg] = DEFAULT_ATARI_COLORS[reg]
 
             self.raw_rgb = new_raw
             self.atari_colors = new_atari
@@ -62,6 +68,12 @@ class AtariPalette:
             return True
         except Exception:
             return False
+
+    def set_labyrinth_colors(self, colors: Dict[str, int]) -> None:
+        """Pokazuje kolory labiryntu tak, jak wyświetla je Atari. Brakujące pochodzą z colors.yaml."""
+        for reg in LABYRINTH_COLORS:
+            self.raw_rgb[reg] = ATARI_PALETTE_RGB[colors.get(reg, self.atari_colors[reg])]
+        self.colors = [QColor(*self.raw_rgb[reg]) for reg in REGISTER_ORDER]
 
     def get_qcolor(self, index: int) -> QColor:
         """Zwraca QColor dla indeksu 0..4."""

@@ -96,12 +96,8 @@ def test_initial_values_in_xex(project_root: Path, labels: Dict[str, int]):
     assert score_bytes == [0, 0, 0, 0], f"SCORE initial value should be 4 zeroes, got {score_bytes}"
     assert memory[shots_addr] == 1, f"SHOTS initial value should be 1, got {memory[shots_addr]}"
 
-    # Action screen playfield palette from world/colors.yaml
+    # Action screen background is black
     assert memory[labels["WORLD_COLOR_BK"]] == 0
-    assert memory[labels["WORLD_COLOR_PF0"]] == 20
-    assert memory[labels["WORLD_COLOR_PF1"]] == 24
-    assert memory[labels["WORLD_COLOR_PF2"]] == 194
-    assert memory[labels["WORLD_COLOR_PF3"]] == 130
 
 
 def test_draw_bottom_status_emulation(project_root: Path, labels: Dict[str, int]):

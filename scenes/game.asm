@@ -151,27 +151,10 @@ game_init
     sta SDLSTH
     sta DLISTH
 
-    ; Initialize action screen colors from compiled world/colors.yaml
-    lda world_color_pf0
-    sta pal_action_pf0
-    sta COLOR0
-    sta COLPF0
-    lda world_color_pf1
-    sta pal_action_pf1
-    sta COLOR1
-    sta COLPF1
-    lda world_color_pf2
-    sta pal_action_pf2
-    sta COLOR2
-    sta COLPF2
-    lda world_color_pf3
-    sta pal_action_breath
-    sta COLOR3
-    sta COLPF3
-    lda world_color_bk
-    sta pal_action_bk
-    sta COLOR4
-    sta COLBK
+    ; Start with level 0 in its own action screen colors
+    lda #0
+    sta current_level_idx
+    jsr set_level_colors
 
     ; Set fallback player/missile colors
     lda pal_action_dragon2
@@ -187,9 +170,7 @@ game_init
     ; Initialize flame collision state (clears destroyed bitmasks)
     jsr init_flame_collision
 
-    ; Initialize world level & screens streaming (starts with level 0)
-    lda #0
-    sta current_level_idx
+    ; Initialize world level & screens streaming
     jsr init_level_screens
 
     ; Clear status bar row 0 with 0 (normal space)
@@ -667,6 +648,37 @@ vblank_anim_step
 
     tax                             ; X = safe animation frame index (0..7)
     rts
+
+; ==============================================================================
+; set_level_colors
+; Sets the action screen colors of the labyrinth current_level_idx (chosen in
+; Labirynt Studio, compiled from world/project.yaml). The background is common.
+; Clobbers: A, X
+; ==============================================================================
+.proc set_level_colors
+    ldx current_level_idx
+    lda labyrinths_color_pf0,x
+    sta pal_action_pf0
+    sta COLOR0
+    sta COLPF0
+    lda labyrinths_color_pf1,x
+    sta pal_action_pf1
+    sta COLOR1
+    sta COLPF1
+    lda labyrinths_color_pf2,x
+    sta pal_action_pf2
+    sta COLOR2
+    sta COLPF2
+    lda labyrinths_color_pf3,x
+    sta pal_action_breath
+    sta COLOR3
+    sta COLPF3
+    lda world_color_bk
+    sta pal_action_bk
+    sta COLOR4
+    sta COLBK
+    rts
+.endp
 
 ; ==============================================================================
 ; clear_action_pmg
@@ -3319,17 +3331,17 @@ current_screen_idx  dta 0
 ; --- Action Screen Palette (set in dli_game_action & game_init) ---
 pal_action_dragon   dta DRAGON_COLOR_1 ; COLPM0: Smok, pierwszy sprite (kolor z pliku sprite'a)
 pal_action_dragon2  dta DRAGON_COLOR_2 ; COLPM1: Smok, drugi sprite (nakładanie: OR obu kolorów)
-pal_action_breath   dta 130         ; COLPF3: Zianie ogniem / pociski / PF3_INV (colors.yaml: 130)
+pal_action_breath   dta 130         ; COLPF3: Zianie ogniem / pociski / PF3_INV (ustawia set_level_colors)
 FIRE_YELLOW         = $EE
 FIRE_ORANGE         = $1A
 FIRE_RED            = $24
 ; COLPF3 on the 7 flame scanlines (bottom to top): from the mouth and behind the color change
 pal_fire_left       dta FIRE_RED, FIRE_ORANGE, FIRE_YELLOW, FIRE_YELLOW, FIRE_YELLOW, FIRE_ORANGE, FIRE_RED
 pal_fire_right      dta FIRE_RED, FIRE_RED, FIRE_ORANGE, FIRE_ORANGE, FIRE_ORANGE, FIRE_RED, FIRE_RED
-pal_action_bk       dta 0           ; COLBK:  Tło ekranu akcji i ramka (colors.yaml: 0)
-pal_action_pf0      dta 20          ; COLPF0: Pole gry 0 (colors.yaml: 20)
-pal_action_pf1      dta 24          ; COLPF1: Pole gry 1 (colors.yaml: 24)
-pal_action_pf2      dta 194         ; COLPF2: Pole gry 2 (colors.yaml: 194)
+pal_action_bk       dta 0           ; COLBK:  Tło ekranu akcji i ramka (ustawia set_level_colors)
+pal_action_pf0      dta 20          ; COLPF0: Pole gry 0 (ustawia set_level_colors)
+pal_action_pf1      dta 24          ; COLPF1: Pole gry 1 (ustawia set_level_colors)
+pal_action_pf2      dta 194         ; COLPF2: Pole gry 2 (ustawia set_level_colors)
 pal_action_p2       dta $28         ; COLPM2: Gracz 2 - przeciwnik, kolor 1
 pal_action_p3       dta $1A         ; COLPM3: Gracz 3 - przeciwnik, kolor 2
 
