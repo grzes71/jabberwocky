@@ -244,6 +244,8 @@ Aplikacja desktopowa napisana w **PySide6** dedykowana do projektowania poziomó
 - Podgląd rzeczywistej palety kolorów z `world/colors.yaml` oraz fontu `fonts/game.fnt`.
 - Zarządzanie ekranami oraz sekwencjami labiryntów z walidacją spójności.
 - Przeciwnicy: pod listą „Ekrany w labiryncie” można przypisać do zaznaczonej pozycji jednego przeciwnika z `sprites/enemies-2bit.sprite.json` i jego szybkość (wolno, średnio, szybko). Przypisanie należy do pozycji w labiryncie, więc ten sam ekran może mieć w każdym miejscu innego przeciwnika.
+- Podgląd labiryntu: przycisk „Podgląd” pod listą labiryntów pokazuje cały labirynt na pełnym ekranie, tak jak w grze (bez smoka i przeciwników). Klawisze lewo/prawo przewijają, Esc zamyka. Podgląd zaczyna się od zaznaczonego ekranu.
+- Kliknięcie ekranu na liście „Ekrany w labiryncie” wybiera go na liście „Ekrany” i otwiera do edycji.
 - Bezpośredni zapis i odczyt formatu `world/project.yaml`.
 
 Uruchomienie:

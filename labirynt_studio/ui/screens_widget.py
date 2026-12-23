@@ -73,6 +73,13 @@ class ScreensWidget(QWidget):
         elif self.list_widget.count() > 0 and not self.list_widget.currentItem():
             self.list_widget.setCurrentRow(0)
 
+    def select_screen(self, screen_id: str):
+        """Zaznacza ekran na liście, co aktywuje go na płótnie."""
+        for row in range(self.list_widget.count()):
+            if self.list_widget.item(row).data(Qt.ItemDataRole.UserRole) == screen_id:
+                self.list_widget.setCurrentRow(row)
+                return
+
     def _on_current_changed(self, current: Optional[QListWidgetItem], previous: Optional[QListWidgetItem]):
         if current:
             screen_id = current.data(Qt.ItemDataRole.UserRole)

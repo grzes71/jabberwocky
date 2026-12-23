@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QAction, QKeySequence, QUndoStack, QActionGroup
 from PySide6.QtCore import Qt
 
-from ..model.models import Project, Screen, ObjectInstance
+from ..model.models import Labyrinth, Project, Screen, ObjectInstance
 from ..rendering.charset import Charset
 from ..rendering.palette import AtariPalette
 from ..rendering.renderer import SCREEN_HEIGHT_PIXELS, SCREEN_WIDTH_PIXELS, AtariRenderer
@@ -21,6 +21,7 @@ from ..validation.validator import ProjectValidator
 from .canvas_view import CanvasView
 from .palette_widget import PaletteWidget
 from .screens_widget import ScreensWidget
+from .labyrinth_preview import LabyrinthPreview
 from .labyrinths_widget import LabyrinthsWidget
 from .validation_widget import ValidationWidget
 from .resource_dialog import ResourceDialog
@@ -150,7 +151,8 @@ class MainWindow(QMainWindow):
         self.labyrinths_widget = LabyrinthsWidget(self.project, self.enemies_lib, self)
         # Usunięcie lub zmiana nazwy ekranu zmienia też listę ekranów w labiryncie
         self.screens_widget.screens_changed.connect(lambda: self.labyrinths_widget.refresh())
-        self.labyrinths_widget.screen_requested.connect(self._activate_screen)
+        self.labyrinths_widget.screen_requested.connect(self.screens_widget.select_screen)
+        self.labyrinths_widget.preview_requested.connect(self._show_labyrinth_preview)
         self.labyrinths_widget.labyrinths_changed.connect(self._on_structure_changed)
         self.labyrinths_dock.setWidget(self.labyrinths_widget)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.labyrinths_dock)
@@ -428,6 +430,12 @@ class MainWindow(QMainWindow):
         else:
             self.status_valid_label.setText(f"Status: {err_cnt} błędów!")
             self.status_valid_label.setStyleSheet("color: #F44336; font-weight: bold;")
+
+    def _show_labyrinth_preview(self, labyrinth: Labyrinth, position: int):
+        preview = LabyrinthPreview(self.project, labyrinth, self.renderer, self.objects_lib, position, self)
+        preview.showFullScreen()
+        preview.exec()
+        preview.deleteLater()
 
     def _on_issue_activated(self, screen_id: str, x: int, y: int):
         self._activate_screen(screen_id)

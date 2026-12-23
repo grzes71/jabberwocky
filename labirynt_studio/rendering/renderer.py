@@ -80,39 +80,24 @@ class AtariRenderer:
             pix = pix.scaled(pix.width() * zoom, pix.height() * zoom, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
         return pix
 
-    def render_screen_image(
-        self,
-        screen: Screen,
-        objects_lib: ObjectsLibrary,
-        mode: str = "ATARI"
-    ) -> QImage:
+    def render_screen_image(self, screen: Screen, objects_lib: ObjectsLibrary) -> QImage:
         """
-        Renderuje cały ekran 40x11 (320x176 pikseli).
+        Renderuje cały ekran 40x11 (320x176 pikseli) tak, jak pokazuje go gra:
+        puste kafle (0) są przezroczyste, a części obiektów poza ekranem są obcięte.
         """
         img = QImage(SCREEN_WIDTH_PIXELS, SCREEN_HEIGHT_PIXELS, QImage.Format.Format_ARGB32)
-        bg_rgb = self.palette.get_rgb(0)
-        img.fill(QColor(*bg_rgb))
+        img.fill(QColor(*self.palette.get_rgb(0)))
 
-        # Rysuj obiekty
+        painter = QPainter(img)
         for inst in screen.objects:
             obj_def = objects_lib.get_by_code(inst.code)
             if not obj_def:
                 continue
-
-            obj_img = self.render_object_image(obj_def)
-            start_px = inst.x * CHAR_PIXEL_WIDTH
-            start_py = inst.y * CHAR_PIXEL_HEIGHT
-
-            for oy in range(obj_img.height()):
-                target_y = start_py + oy
-                if target_y >= SCREEN_HEIGHT_PIXELS:
-                    break
-                for ox in range(obj_img.width()):
-                    target_x = start_px + ox
-                    if target_x >= SCREEN_WIDTH_PIXELS:
-                        break
-                    # Pomiń tło jeśli obiekt nie jest pełny lub rysuj bezpośrednio
-                    c = obj_img.pixelColor(ox, oy)
-                    img.setPixelColor(target_x, target_y, c)
-
+            width = max(1, obj_def.size.width)
+            for tile_idx, tile in enumerate(obj_def.tiles[:width * obj_def.size.height]):
+                if tile:
+                    row, col = divmod(tile_idx, width)
+                    painter.drawImage((inst.x + col) * CHAR_PIXEL_WIDTH, (inst.y + row) * CHAR_PIXEL_HEIGHT,
+                                      self.render_tile_image(tile))
+        painter.end()
         return img
