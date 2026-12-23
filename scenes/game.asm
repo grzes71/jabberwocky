@@ -1540,6 +1540,11 @@ vblank_game
     lda pal_action_p3
     sta COLPM3
 
+    ; Previous VBI still working (it overran a whole frame): its variables must not be reused
+    lda vbi_busy
+    bne @vbi_overrun
+    inc vbi_busy
+
     ; Only run gameplay collision and energy depletion logic when actively playing flight screen
     lda game_substate
     cmp #SUBSTATE_PLAYING
@@ -1559,7 +1564,9 @@ vblank_game
     ; Update animated and rotated characters in GAME_FONT_ADDR
     jsr animate_charset
     jsr update_animated_charset
+    dec vbi_busy
 
+@vbi_overrun
     pla
     sta ZP_TMP
     jmp XITVBV
