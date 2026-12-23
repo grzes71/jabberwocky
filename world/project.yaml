@@ -34,8 +34,6 @@ screens:
     packed_xy: 178
   - code: 182
     packed_xy: 103
-  - code: 182
-    packed_xy: 5
   - code: 22
     packed_xy: 161
   - code: 48
@@ -50,8 +48,6 @@ screens:
     packed_xy: 3
   - code: 51
     packed_xy: 130
-  - code: 51
-    packed_xy: 112
   - code: 48
     packed_xy: 74
   - code: 115
@@ -62,6 +58,14 @@ screens:
     packed_xy: 138
   - code: 95
     packed_xy: 145
+  - code: 11
+    packed_xy: 37
+  - code: 4
+    packed_xy: 81
+  - code: 11
+    packed_xy: 100
+  - code: 11
+    packed_xy: 65
 - id: FOREST_02
   objects:
   - code: 48
@@ -72,8 +76,6 @@ screens:
     packed_xy: 107
   - code: 95
     packed_xy: 17
-  - code: 51
-    packed_xy: 72
   - code: 51
     packed_xy: 11
   - code: 8
@@ -112,8 +114,6 @@ screens:
     packed_xy: 171
   - code: 182
     packed_xy: 164
-  - code: 182
-    packed_xy: 37
   - code: 9
     packed_xy: 102
   - code: 153
@@ -134,6 +134,8 @@ screens:
     packed_xy: 142
   - code: 14
     packed_xy: 78
+  - code: 4
+    packed_xy: 104
 - id: FOREST_03
   objects:
   - code: 11
@@ -598,8 +600,6 @@ screens:
     packed_xy: 18
   - code: 189
     packed_xy: 133
-  - code: 187
-    packed_xy: 12
   - code: 166
     packed_xy: 162
   - code: 166
@@ -656,6 +656,10 @@ screens:
     packed_xy: 34
   - code: 178
     packed_xy: 107
+  - code: 48
+    packed_xy: 44
+  - code: 22
+    packed_xy: 12
 - id: TOLEM_01
   objects:
   - code: 177
@@ -2135,11 +2139,7 @@ screens:
   - code: 76
     packed_xy: 12
   - code: 74
-    packed_xy: 39
-  - code: 74
     packed_xy: 114
-  - code: 60
-    packed_xy: 105
   - code: 60
     packed_xy: 47
   - code: 186
@@ -2148,10 +2148,6 @@ screens:
     packed_xy: 133
   - code: 65
     packed_xy: 140
-  - code: 65
-    packed_xy: 42
-  - code: 48
-    packed_xy: 73
   - code: 48
     packed_xy: 166
   - code: 178
@@ -2174,6 +2170,12 @@ screens:
     packed_xy: 178
   - code: 205
     packed_xy: 15
+  - code: 7
+    packed_xy: 73
+  - code: 9
+    packed_xy: 39
+  - code: 9
+    packed_xy: 11
 - id: VILLAGE_02
   objects:
   - code: 101
@@ -2196,8 +2198,6 @@ screens:
     packed_xy: 78
   - code: 127
     packed_xy: 79
-  - code: 4
-    packed_xy: 17
   - code: 182
     packed_xy: 163
   - code: 178
@@ -2235,8 +2235,6 @@ screens:
   - code: 177
     packed_xy: 6
   - code: 177
-    packed_xy: 44
-  - code: 177
     packed_xy: 107
   - code: 95
     packed_xy: 141
@@ -2244,6 +2242,12 @@ screens:
     packed_xy: 146
   - code: 202
     packed_xy: 143
+  - code: 8
+    packed_xy: 17
+  - code: 8
+    packed_xy: 8
+  - code: 48
+    packed_xy: 64
 - id: VILLAGE_03
   objects:
   - code: 73
@@ -2318,6 +2322,8 @@ screens:
     packed_xy: 35
   - code: 205
     packed_xy: 3
+  - code: 48
+    packed_xy: 114
 - id: VILLAGE_04
   objects:
   - code: 112
@@ -2678,6 +2684,13 @@ labyrinths:
   - VILLAGE_06
   - VILLAGE_07
   - VILLAGE_08
+  enemies:
+  - position: 2
+    enemy: 1
+    speed: slow
+  - position: 7
+    enemy: 1
+    speed: medium
 - id: LEVEL_03
   name: 'LEVEL 3 : Borogove Vale'
   screens:
@@ -2689,6 +2702,16 @@ labyrinths:
   - TOLEM_06
   - TOLEM_07
   - TOLEM_08
+  enemies:
+  - position: 2
+    enemy: 1
+    speed: slow
+  - position: 4
+    enemy: 1
+    speed: slow
+  - position: 6
+    enemy: 1
+    speed: medium
 - id: LEVEL_04
   name: 'LEVEL 4 : The Wabe'
   screens:
@@ -2700,6 +2723,16 @@ labyrinths:
   - CITY_06
   - CITY_07
   - CITY_08
+  enemies:
+  - position: 1
+    enemy: 1
+    speed: slow
+  - position: 4
+    enemy: 1
+    speed: medium
+  - position: 7
+    enemy: 1
+    speed: fast
 - id: LEVEL_05
   name: 'LEVEL 5 : The Frabjous End'
   screens:
@@ -2711,3 +2744,13 @@ labyrinths:
   - TOLEM_02
   - CITY_09
   - CITY_10
+  enemies:
+  - position: 2
+    enemy: 1
+    speed: fast
+  - position: 4
+    enemy: 1
+    speed: medium
+  - position: 6
+    enemy: 1
+    speed: fast
