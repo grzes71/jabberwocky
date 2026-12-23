@@ -89,11 +89,11 @@ def test_rendering_engine(qapp):
     # Renderowanie pojedynczego kafelka
     img = renderer.render_tile_image(51)
     assert img.width() == 8
-    assert img.height() == 8
+    assert img.height() == 16
 
-    # Renderowanie obiektu TREE_2 (2x2 znaki -> 16x16 px)
+    # Renderowanie obiektu TREE_2 (2x2 znaki -> 16x32 px)
     tree = lib.get_by_code(4)
     assert tree is not None
     tree_img = renderer.render_object_image(tree)
     assert tree_img.width() == 16
-    assert tree_img.height() == 16
+    assert tree_img.height() == 32

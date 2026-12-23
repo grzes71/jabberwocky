@@ -239,7 +239,7 @@ Możesz je dostosować w pliku `Makefile` lub przekazać jako zmienne środowisk
 
 ### Labirynt Studio (Edytor ekranów i labiryntów)
 Aplikacja desktopowa napisana w **PySide6** dedykowana do projektowania poziomów w trybie ANTIC Mode 5:
-- Wizualizacja siatki 40×11 znaków w proporcjach pikseli Atari (Pixel Aspect Ratio 2:1).
+- Wizualizacja siatki 40×11 znaków w proporcjach trybu ANTIC 5: każda linia znaku zajmuje dwie linie obrazu, więc piksele są kwadratowe jak w grze.
 - Układanie obiektów na siatce 2×2 znaki metodą Drag & Drop.
 - Podgląd rzeczywistej palety kolorów z `world/colors.yaml` oraz fontu `fonts/game.fnt`.
 - Zarządzanie ekranami oraz sekwencjami labiryntów z walidacją spójności.

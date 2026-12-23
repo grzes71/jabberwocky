@@ -9,7 +9,10 @@ from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt, Signal, QSize
 
 from ..io.objects_loader import ObjectsLibrary
-from ..rendering.renderer import AtariRenderer
+from ..rendering.renderer import CHAR_PIXEL_HEIGHT, AtariRenderer
+
+PREVIEW_MARGIN = 10   # Ramka i odstęp wokół podglądu obiektu
+PREVIEW_HEIGHT = 128 + PREVIEW_MARGIN
 
 
 class PaletteWidget(QWidget):
@@ -60,7 +63,7 @@ class PaletteWidget(QWidget):
         self.preview_label = QLabel()
         self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_label.setStyleSheet("background-color: #111; border: 1px solid #444; border-radius: 4px; padding: 4px;")
-        self.preview_label.setFixedHeight(80)
+        self.preview_label.setFixedHeight(PREVIEW_HEIGHT)
         details_layout.addWidget(self.preview_label)
 
         # Tekstowe właściwości
@@ -131,7 +134,12 @@ class PaletteWidget(QWidget):
 
         if obj:
             # Rysuj podgląd
-            pix = self.renderer.render_object_pixmap(obj, zoom=4)
+            # Największe powiększenie do 4x, przy którym obiekt mieści się w ramce
+            space = PREVIEW_HEIGHT - PREVIEW_MARGIN
+            zoom = max(1, min(4, space // (max(1, obj.size.height) * CHAR_PIXEL_HEIGHT)))
+            pix = self.renderer.render_object_pixmap(obj, zoom=zoom)
+            if pix.height() > space:
+                pix = pix.scaledToHeight(space)
             self.preview_label.setPixmap(pix)
 
             flags_str = []
