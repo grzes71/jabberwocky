@@ -2,6 +2,21 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-23] - Podgląd całego labiryntu w Labirynt Studio
+
+- **Labirynt Studio**:
+  - [labirynt_studio/ui/labyrinth_preview.py](labirynt_studio/ui/labyrinth_preview.py): Przycisk „Podgląd” pod listą labiryntów pokazuje cały labirynt na pełnym ekranie. Klawisze lewo/prawo przewijają, Esc zamyka. Podgląd zaczyna się od zaznaczonego ekranu.
+  - [labirynt_studio/ui/labyrinths_widget.py](labirynt_studio/ui/labyrinths_widget.py), [labirynt_studio/ui/screens_widget.py](labirynt_studio/ui/screens_widget.py): Kliknięcie ekranu na liście „Ekrany w labiryncie” wybiera go na liście „Ekrany” i otwiera do edycji. Wcześniej otwierało go dopiero podwójne kliknięcie, a lista „Ekrany” się nie zmieniała.
+  - [labirynt_studio/rendering/renderer.py](labirynt_studio/rendering/renderer.py): `render_screen_image` rysuje ekran tak jak gra. Puste kafle obiektów są przezroczyste.
+- **Testy automatyczne**:
+  - [tests/test_labyrinth_preview.py](tests/test_labyrinth_preview.py): Zgodność obrazu z kaflami, które rysuje gra, przewijanie, zamykanie i wybór ekranu.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis podglądu i wyboru ekranu.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 506/506 zakończone sukcesem.
+
+
 ## [2026-12-23] - Zwolnienia i zawieszenia przy zianiu ogniem
 
 - **Silnik gry**:

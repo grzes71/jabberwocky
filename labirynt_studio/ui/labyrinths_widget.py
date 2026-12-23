@@ -75,7 +75,8 @@ class LabyrinthDialog(QDialog):
 
 
 class LabyrinthsWidget(QWidget):
-    screen_requested = Signal(str)  # Emituje ID ekranu do załadowania na płótnie
+    screen_requested = Signal(str)  # Emituje ID klikniętego ekranu labiryntu
+    preview_requested = Signal(object, int)  # Labirynt i pozycja, od której zaczyna się podgląd
     labyrinths_changed = Signal()
 
     def __init__(self, project: Project, enemies_lib: Optional[EnemiesLibrary] = None,
@@ -126,6 +127,11 @@ class LabyrinthsWidget(QWidget):
         lab_btns_2.addWidget(self.btn_lab_down)
         top_layout.addLayout(lab_btns_2)
 
+        self.btn_preview = QPushButton("Podgląd")
+        self.btn_preview.setToolTip("Pokaż cały labirynt na pełnym ekranie (lewo/prawo: przewijanie, Esc: wyjście)")
+        self.btn_preview.clicked.connect(self._request_preview)
+        top_layout.addWidget(self.btn_preview)
+
         splitter.addWidget(top_widget)
 
         # 2. Dolna sekcja: Ekrany w wybranym labiryncie
@@ -135,7 +141,7 @@ class LabyrinthsWidget(QWidget):
         bot_layout.addWidget(QLabel("<b>Ekrany w labiryncie:</b>"))
 
         self.screen_list = QListWidget()
-        self.screen_list.itemDoubleClicked.connect(self._on_screen_double_clicked)
+        self.screen_list.itemClicked.connect(self._on_screen_clicked)
         self.screen_list.currentRowChanged.connect(self._sync_enemy_controls)
         bot_layout.addWidget(self.screen_list)
 
@@ -202,8 +208,7 @@ class LabyrinthsWidget(QWidget):
         elif self.lab_list.count() > 0:
             self.lab_list.setCurrentRow(0)
         else:
-            self.screen_list.clear()
-            self._sync_enemy_controls()
+            self._on_lab_selected(None, None)
 
     def _get_current_lab(self) -> Optional[Labyrinth]:
         cur = self.lab_list.currentItem()
@@ -220,6 +225,7 @@ class LabyrinthsWidget(QWidget):
                 item = QListWidgetItem(self._screen_label(lab, position))
                 item.setData(Qt.ItemDataRole.UserRole, sid)
                 self.screen_list.addItem(item)
+        self.btn_preview.setEnabled(bool(lab and lab.screens))
         self._sync_enemy_controls()
 
     def _screen_label(self, lab: Labyrinth, position: int) -> str:
@@ -263,10 +269,15 @@ class LabyrinthsWidget(QWidget):
         self._sync_enemy_controls()
         self.labyrinths_changed.emit()
 
+    def _request_preview(self):
+        lab = self._get_current_lab()
+        if lab and lab.screens:
+            self.preview_requested.emit(lab, max(0, self.screen_list.currentRow()))
+
     def _on_lab_double_clicked(self, item: QListWidgetItem):
         self._rename_labyrinth()
 
-    def _on_screen_double_clicked(self, item: QListWidgetItem):
+    def _on_screen_clicked(self, item: QListWidgetItem):
         sid = item.data(Qt.ItemDataRole.UserRole)
         if sid:
             self.screen_requested.emit(sid)
