@@ -2,6 +2,21 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-23] - Proporcje ANTIC 5 w Labirynt Studio
+
+- **Labirynt Studio**:
+  - [labirynt_studio/rendering/renderer.py](labirynt_studio/rendering/renderer.py): Ekrany i obiekty są rysowane w proporcjach ANTIC 5, tak jak w grze. Każda linia znaku zajmuje dwie linie obrazu, więc piksele są kwadratowe, a nie dwa razy szersze niż wyższe.
+  - [labirynt_studio/ui/main_window.py](labirynt_studio/ui/main_window.py), [labirynt_studio/ui/canvas_view.py](labirynt_studio/ui/canvas_view.py): Domyślne powiększenie to 3× zamiast 4×, żeby cała wysokość ekranu mieściła się w oknie. Rozmiary na liście powiększeń są wyliczane.
+  - [labirynt_studio/ui/palette_widget.py](labirynt_studio/ui/palette_widget.py): Podgląd obiektu dobiera powiększenie tak, żeby cały obiekt mieścił się w ramce.
+- **Testy automatyczne**:
+  - [tests/test_studio_antic5.py](tests/test_studio_antic5.py): Proporcje, położenie kafli, pozycja myszy i podgląd obiektu. Wymiary w [tests/test_loaders.py](tests/test_loaders.py) odpowiadają ANTIC 5.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis proporcji podglądu.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 490/490 zakończone sukcesem.
+
+
 ## [2026-12-22] - Przeciwnicy w grze
 
 - **Silnik gry**:

@@ -1,6 +1,6 @@
-"""Silnik renderowania grafiki Atari ANTIC Mode 4 dla kafelków, obiektów i ekranów."""
+"""Silnik renderowania grafiki Atari ANTIC Mode 5 dla kafelków, obiektów i ekranów."""
 
-from PySide6.QtGui import QImage, QPixmap, QColor
+from PySide6.QtGui import QImage, QPainter, QPixmap, QColor
 from PySide6.QtCore import Qt
 
 from .charset import Charset
@@ -8,15 +8,16 @@ from .palette import AtariPalette
 from ..model.models import ObjectDefinition, Screen
 from ..io.objects_loader import ObjectsLibrary
 
-# Standardowa geometria ekranu Atari (40x11 znaków w trybie ANTIC 4/5)
+# Standardowa geometria ekranu Atari (40x11 znaków w trybie ANTIC 5)
 SCREEN_WIDTH_CHARS = 40
 SCREEN_HEIGHT_CHARS = 11
 
 CHAR_PIXEL_WIDTH = 8   # 8 pikseli ekranowych (4 piksele barwne, każdy o szerokości 2)
-CHAR_PIXEL_HEIGHT = 8  # 8 linii rastra
+GLYPH_LINES = 8        # Linie wzoru znaku w foncie
+CHAR_PIXEL_HEIGHT = GLYPH_LINES * 2  # ANTIC 5 wyświetla każdą linię wzoru dwa razy, więc piksel barwny jest kwadratem 2x2
 
 SCREEN_WIDTH_PIXELS = SCREEN_WIDTH_CHARS * CHAR_PIXEL_WIDTH   # 320 px
-SCREEN_HEIGHT_PIXELS = SCREEN_HEIGHT_CHARS * CHAR_PIXEL_HEIGHT # 88 px
+SCREEN_HEIGHT_PIXELS = SCREEN_HEIGHT_CHARS * CHAR_PIXEL_HEIGHT # 176 px
 
 
 class AtariRenderer:
@@ -26,7 +27,7 @@ class AtariRenderer:
 
     def render_tile_image(self, tile_index: int) -> QImage:
         """
-        Renderuje pojedynczy kafelek znaku (8x8 pikseli ekranowych, 4x8 pikseli barwnych).
+        Renderuje pojedynczy kafelek znaku (8x16 pikseli ekranowych, 4x8 pikseli barwnych).
         """
         img = QImage(CHAR_PIXEL_WIDTH, CHAR_PIXEL_HEIGHT, QImage.Format.Format_ARGB32)
         bg_rgb = self.palette.get_rgb(0)
@@ -36,16 +37,17 @@ class AtariRenderer:
             return img
 
         pixels = self.charset.get_tile_pixels(tile_index)
-        for y in range(8):
+        for y in range(GLYPH_LINES):
             row = pixels[y]
             for x in range(4):
                 color_idx = row[x]
                 if color_idx > 0:
                     r, g, b = self.palette.get_rgb(color_idx)
                     qc = QColor(r, g, b)
-                    # Każdy piksel barwny ma szerokość 2 pikseli ekranowych
-                    img.setPixelColor(x * 2, y, qc)
-                    img.setPixelColor(x * 2 + 1, y, qc)
+                    # Każdy piksel barwny to 2x2 piksele ekranowe
+                    for px in (x * 2, x * 2 + 1):
+                        img.setPixelColor(px, y * 2, qc)
+                        img.setPixelColor(px, y * 2 + 1, qc)
 
         return img
 
@@ -62,19 +64,11 @@ class AtariRenderer:
         bg_rgb = self.palette.get_rgb(0)
         img.fill(QColor(*bg_rgb))
 
-        tiles = obj_def.tiles
-        tile_idx = 0
-        for cy in range(h_chars):
-            for cx in range(w_chars):
-                if tile_idx < len(tiles):
-                    t_val = tiles[tile_idx]
-                    tile_img = self.render_tile_image(t_val)
-                    # Kopiuj piksele kafelka do obrazu obiektu
-                    for py in range(CHAR_PIXEL_HEIGHT):
-                        for px in range(CHAR_PIXEL_WIDTH):
-                            c = tile_img.pixelColor(px, py)
-                            img.setPixelColor(cx * CHAR_PIXEL_WIDTH + px, cy * CHAR_PIXEL_HEIGHT + py, c)
-                tile_idx += 1
+        painter = QPainter(img)
+        for tile_idx, tile in enumerate(obj_def.tiles[:w_chars * h_chars]):
+            cy, cx = divmod(tile_idx, w_chars)
+            painter.drawImage(cx * CHAR_PIXEL_WIDTH, cy * CHAR_PIXEL_HEIGHT, self.render_tile_image(tile))
+        painter.end()
 
         return img
 
@@ -93,7 +87,7 @@ class AtariRenderer:
         mode: str = "ATARI"
     ) -> QImage:
         """
-        Renderuje cały ekran 40x11 (320x88 pikseli).
+        Renderuje cały ekran 40x11 (320x176 pikseli).
         """
         img = QImage(SCREEN_WIDTH_PIXELS, SCREEN_HEIGHT_PIXELS, QImage.Format.Format_ARGB32)
         bg_rgb = self.palette.get_rgb(0)

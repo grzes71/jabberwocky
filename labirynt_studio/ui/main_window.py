@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from ..model.models import Project, Screen, ObjectInstance
 from ..rendering.charset import Charset
 from ..rendering.palette import AtariPalette
-from ..rendering.renderer import AtariRenderer
+from ..rendering.renderer import SCREEN_HEIGHT_PIXELS, SCREEN_WIDTH_PIXELS, AtariRenderer
 from ..io.enemies_loader import EnemiesLibrary
 from ..io.objects_loader import ObjectsLibrary
 from ..io.project_io import load_project_from_yaml, save_project_to_yaml
@@ -25,6 +25,9 @@ from .labyrinths_widget import LabyrinthsWidget
 from .validation_widget import ValidationWidget
 from .resource_dialog import ResourceDialog
 from ..export.atari_export import export_labyrinth_binary
+
+
+ZOOM_LEVELS = [2, 3, 4, 6]
 
 
 class MainWindow(QMainWindow):
@@ -313,8 +316,9 @@ class MainWindow(QMainWindow):
         # Powiększenie Zoom
         toolbar.addWidget(QLabel("  Zoom: "))
         self.zoom_combo = QComboBox()
-        self.zoom_combo.addItems(["2× (640×176)", "3× (960×264)", "4× (1280×352)", "6× (1920×528)"])
-        self.zoom_combo.setCurrentIndex(2)  # Domyślnie 4x
+        for zoom in ZOOM_LEVELS:
+            self.zoom_combo.addItem(f"{zoom}× ({SCREEN_WIDTH_PIXELS * zoom}×{SCREEN_HEIGHT_PIXELS * zoom})", zoom)
+        self.zoom_combo.setCurrentIndex(ZOOM_LEVELS.index(self.canvas.zoom))
         self.zoom_combo.currentIndexChanged.connect(self._on_zoom_changed)
         toolbar.addWidget(self.zoom_combo)
 
@@ -439,9 +443,8 @@ class MainWindow(QMainWindow):
         self.act_mode_atari.setChecked(mode == "ATARI")
 
     def _on_zoom_changed(self, index: int):
-        zooms = [2, 3, 4, 6]
-        if 0 <= index < len(zooms):
-            self.canvas.set_zoom(zooms[index])
+        if 0 <= index < len(ZOOM_LEVELS):
+            self.canvas.set_zoom(ZOOM_LEVELS[index])
 
     def _action_new_project(self):
         if self.is_dirty:

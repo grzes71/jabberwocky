@@ -39,7 +39,7 @@ class CanvasView(QWidget):
         self.undo_stack = undo_stack
 
         self.current_screen: Optional[Screen] = None
-        self.zoom: int = 4
+        self.zoom: int = 3  # Cała wysokość ekranu mieści się w domyślnym oknie
         self.mode: str = "DESIGN"       # "DESIGN" lub "ATARI"
         self.tool_mode: str = "INSERT"  # "INSERT" (wstawianie) lub "MOVE" (przesuwanie)
 
