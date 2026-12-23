@@ -121,7 +121,12 @@ labyrinths:
     screens:
       - FOREST_01
       - FOREST_02
+    colors:          # Opcjonalnie: kolory Atari tego labiryntu (PF0, PF1, PF2, PF3_INV)
+      PF0: 114
+      PF2: 84
 ```
+
+Kolory, których labirynt nie podaje, pochodzą z `colors.yaml`. Tło jest zawsze czarne.
 
 W projekcie **nie duplikuje się** danych definicyjnych obiektów (nazw, rozmiaru, flag, kafli). Instancja na ekranie to wyłącznie para: `code` oraz `packed_xy`.
 

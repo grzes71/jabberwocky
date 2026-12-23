@@ -118,10 +118,8 @@ def test_labirynt_builder_cli(tmp_path):
     assert "labyrinths_name_hi" in content
     assert "lab_LEVEL_01_name" in content
     assert "world_color_bk      dta 0" in content
-    assert "world_color_pf0     dta 20" in content
-    assert "world_color_pf1     dta 24" in content
-    assert "world_color_pf2     dta 194" in content
-    assert "world_color_pf3     dta 130" in content
+    for label in ("pf0", "pf1", "pf2", "pf3"):
+        assert f"labyrinths_color_{label}" in content
 
 
 def test_missing_files_error_handling(tmp_path):
@@ -157,11 +155,13 @@ PF3_INV:
   rgb: [10, 20, 200]
 """, encoding="utf-8")
 
+    project_file = tmp_path / "project.yaml"
+    project_file.write_text("labyrinths:\n- id: L1\n  screens: []\n", encoding="utf-8")
     out_asm = tmp_path / "world_with_colors.asm"
     cmd = [
         sys.executable,
         "scripts/labirynt_builder.py",
-        "--project", "world/project.yaml",
+        "--project", str(project_file),
         "--objects", "world/objects.yaml",
         "--colors", str(colors_file),
         "--output", str(out_asm)
@@ -172,10 +172,10 @@ PF3_INV:
 
     content = out_asm.read_text(encoding="utf-8")
     assert "world_color_bk      dta 14" in content
-    assert "world_color_pf0     dta 45" in content
-    assert "world_color_pf1     dta 78" in content
-    assert "world_color_pf2     dta 155" in content
-    assert "world_color_pf3     dta 210" in content
+    assert "labyrinths_color_pf0   dta $2D" in content
+    assert "labyrinths_color_pf1   dta $4E" in content
+    assert "labyrinths_color_pf2   dta $9B" in content
+    assert "labyrinths_color_pf3   dta $D2" in content
 
 
 def test_empty_tiles_are_transparent_and_clipped_rows_stay_aligned():

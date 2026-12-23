@@ -2,6 +2,25 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-23] - Kolory osobno dla każdego labiryntu
+
+- **Labirynt Studio**:
+  - [labirynt_studio/ui/labyrinths_widget.py](labirynt_studio/ui/labyrinths_widget.py): Cztery przyciski ustawiają kolory PF0–PF3 wybranego labiryntu z palety Atari. „Domyślne kolory” przywraca kolory z [world/colors.yaml](world/colors.yaml). Tło jest zawsze czarne.
+  - [labirynt_studio/rendering/palette.py](labirynt_studio/rendering/palette.py): Edytowany ekran, lista obiektów i podgląd są rysowane w kolorach wybranego labiryntu, tą samą paletą PAL co w Sprite Studio. Domyślne kolory wyglądają przez to ciemniej niż dotąd, tak jak w grze.
+  - [labirynt_studio/io/project_io.py](labirynt_studio/io/project_io.py): Kolory są zapisywane w polu `colors` labiryntu. Projekty bez tego pola działają jak dotąd.
+- **Silnik gry**:
+  - [scenes/game.asm](scenes/game.asm), [engine/level_name.asm](engine/level_name.asm): `set_level_colors` ustawia kolory bieżącego poziomu na początku gry i przy każdym starcie lotu. Zastępuje dwie kopie tego samego kodu.
+  - [scripts/labirynt_builder.py](scripts/labirynt_builder.py): Tablice `labyrinths_color_pf0`..`pf3` z kolorami każdego labiryntu.
+- **Testy automatyczne**:
+  - [tests/test_labyrinth_colors.py](tests/test_labyrinth_colors.py): Zapis i odczyt, wybór koloru w studiu, tablice i kolory każdego poziomu w grze.
+- **Dokumentacja**:
+  - [README.md](README.md), [docs/labirynt_studio.md](docs/labirynt_studio.md): Opis kolorów labiryntu.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 520/520 zakończone sukcesem.
+  - Emulator atari800: pierwszy poziom ze zmienionymi kolorami wyświetla je poprawnie.
+
+
 ## [2026-12-23] - Podgląd całego labiryntu w Labirynt Studio
 
 - **Labirynt Studio**:

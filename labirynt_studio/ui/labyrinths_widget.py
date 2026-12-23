@@ -1,16 +1,20 @@
 """Panel boczny zarządzania labiryntami i przypisywaniem do nich ekranów."""
 
-from typing import Optional, Set, Tuple
+from functools import partial
+from typing import Dict, Optional, Set, Tuple
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, 
     QPushButton, QInputDialog, QMessageBox, QLabel, QSplitter,
-    QDialog, QFormLayout, QLineEdit, QDialogButtonBox, QComboBox
+    QDialog, QFormLayout, QLineEdit, QDialogButtonBox, QComboBox, QGridLayout
 )
 from PySide6.QtCore import Qt, Signal
+from sprite_studio.palette import AtariColorDialog, get_atari_rgb
 from ..io.enemies_loader import EnemiesLibrary
-from ..model.models import ENEMY_SPEEDS, EnemyAssignment, Labyrinth, Project
+from ..model.models import ENEMY_SPEEDS, LABYRINTH_COLORS, EnemyAssignment, Labyrinth, Project
+from ..rendering.palette import AtariPalette
 
 SPEED_NAMES = dict(zip(ENEMY_SPEEDS, ("wolno", "średnio", "szybko")))
+COLOR_NAMES = dict(zip(LABYRINTH_COLORS, ("PF0", "PF1", "PF2", "PF3 (znaki w inwersie)")))
 
 
 class LabyrinthDialog(QDialog):
@@ -77,13 +81,15 @@ class LabyrinthDialog(QDialog):
 class LabyrinthsWidget(QWidget):
     screen_requested = Signal(str)  # Emituje ID klikniętego ekranu labiryntu
     preview_requested = Signal(object, int)  # Labirynt i pozycja, od której zaczyna się podgląd
+    colors_changed = Signal(dict)  # Własne kolory wybranego labiryntu, po jego wyborze lub zmianie koloru
     labyrinths_changed = Signal()
 
     def __init__(self, project: Project, enemies_lib: Optional[EnemiesLibrary] = None,
-                 parent: Optional[QWidget] = None):
+                 parent: Optional[QWidget] = None, palette: Optional[AtariPalette] = None):
         super().__init__(parent)
         self.project = project
         self.enemies_lib = enemies_lib or EnemiesLibrary()
+        self.atari_palette = palette or AtariPalette()
         self._init_ui()
 
     def _init_ui(self):
@@ -131,6 +137,23 @@ class LabyrinthsWidget(QWidget):
         self.btn_preview.setToolTip("Pokaż cały labirynt na pełnym ekranie (lewo/prawo: przewijanie, Esc: wyjście)")
         self.btn_preview.clicked.connect(self._request_preview)
         top_layout.addWidget(self.btn_preview)
+
+        # Kolory wybranego labiryntu (tło jest zawsze czarne)
+        colors_layout = QGridLayout()
+        colors_layout.addWidget(QLabel("Kolory:"), 0, 0)
+        self.color_buttons: Dict[str, QPushButton] = {}
+        for column, (register, name) in enumerate(COLOR_NAMES.items(), start=1):
+            button = QPushButton()
+            button.setMinimumWidth(36)
+            button.setToolTip(f"Kolor {name}: wybierz z palety Atari")
+            button.clicked.connect(partial(self._pick_color, register))
+            self.color_buttons[register] = button
+            colors_layout.addWidget(button, 0, column)
+        self.btn_reset_colors = QPushButton("Domyślne kolory")
+        self.btn_reset_colors.setToolTip("Przywróć w tym labiryncie kolory z colors.yaml")
+        self.btn_reset_colors.clicked.connect(self._reset_colors)
+        colors_layout.addWidget(self.btn_reset_colors, 1, 1, 1, len(COLOR_NAMES))
+        top_layout.addLayout(colors_layout)
 
         splitter.addWidget(top_widget)
 
@@ -226,7 +249,46 @@ class LabyrinthsWidget(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, sid)
                 self.screen_list.addItem(item)
         self.btn_preview.setEnabled(bool(lab and lab.screens))
+        self._sync_colors()
         self._sync_enemy_controls()
+
+    def _color_value(self, lab: Optional[Labyrinth], register: str) -> int:
+        return (lab.colors if lab else {}).get(register, self.atari_palette.atari_colors[register])
+
+    def _sync_colors(self):
+        """Pokazuje kolory wybranego labiryntu na przyciskach i powiadamia o nich resztę studia."""
+        lab = self._get_current_lab()
+        for register, button in self.color_buttons.items():
+            value = self._color_value(lab, register)
+            color = get_atari_rgb(value)
+            text_color = "#000000" if color.lightness() > 128 else "#ffffff"
+            button.setText(f"${value:02X}")
+            # Własna ramka wyłącza cieniowanie przycisku, które zmieniałoby kolor
+            button.setStyleSheet(f"background-color: {color.name()}; color: {text_color}; font-weight: bold; "
+                                 "border: 1px solid #888; padding: 4px;")
+            button.setEnabled(lab is not None)
+        self.btn_reset_colors.setEnabled(bool(lab and lab.colors))
+        self.colors_changed.emit(dict(lab.colors) if lab else {})
+
+    def _pick_color(self, register: str, *_):
+        lab = self._get_current_lab()
+        if not lab:
+            return
+        current = self._color_value(lab, register)
+        value, accepted = AtariColorDialog.get_color(
+            initial_color=current, parent=self, title=f"{lab.name or lab.id}: kolor {COLOR_NAMES[register]}")
+        value &= 0xFE       # GTIA pomija najniższy bit jasności
+        if accepted and value != current:
+            lab.colors[register] = value
+            self._sync_colors()
+            self.labyrinths_changed.emit()
+
+    def _reset_colors(self):
+        lab = self._get_current_lab()
+        if lab and lab.colors:
+            lab.colors.clear()
+            self._sync_colors()
+            self.labyrinths_changed.emit()
 
     def _screen_label(self, lab: Labyrinth, position: int) -> str:
         sid, enemy = lab.screens[position], lab.enemies[position]

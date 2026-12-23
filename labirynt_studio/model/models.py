@@ -137,6 +137,10 @@ class EnemyAssignment:
     speed: str = "medium"
 
 
+# Rejestry kolorów, które można ustawić osobno dla labiryntu. Tło jest zawsze czarne.
+LABYRINTH_COLORS = ("PF0", "PF1", "PF2", "PF3_INV")
+
+
 @dataclass
 class Labyrinth:
     id: str
@@ -144,6 +148,8 @@ class Labyrinth:
     screens: List[str] = field(default_factory=list)
     # Przeciwnicy na kolejnych pozycjach. Ten sam ekran może wystąpić kilka razy, za każdym razem z innym.
     enemies: List[Optional[EnemyAssignment]] = field(default_factory=list)
+    # Wartości kolorów Atari dla rejestrów z LABYRINTH_COLORS. Brakujące pochodzą z colors.yaml.
+    colors: Dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self._align_enemies()

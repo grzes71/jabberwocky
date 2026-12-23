@@ -6,7 +6,7 @@ from typing import Optional, Union, Dict, Any, List, Tuple
 import yaml
 
 from ..model.models import (
-    ENEMY_SPEEDS, EnemyAssignment, Labyrinth, ObjectInstance, Project, ProjectResources, Screen
+    ENEMY_SPEEDS, LABYRINTH_COLORS, EnemyAssignment, Labyrinth, ObjectInstance, Project, ProjectResources, Screen
 )
 from ..model.packing import unpack_xy
 
@@ -25,6 +25,16 @@ def _load_enemies(entries: List[Dict[str, Any]], lab_id: str, screen_count: int)
             raise ValueError(f"Labirynt '{lab_id}', pozycja {position}: nieznana szybkość '{speed}'")
         enemies[position - 1] = EnemyAssignment(enemy=entry["enemy"], speed=speed)
     return enemies
+
+
+def _load_colors(colors: Dict[str, Any], lab_id: str) -> Dict[str, int]:
+    """Sprawdza kolory labiryntu: słownik rejestr -> wartość koloru Atari (0..255)."""
+    for register, value in colors.items():
+        if register not in LABYRINTH_COLORS:
+            raise ValueError(f"Labirynt '{lab_id}': nieznany kolor '{register}'")
+        if not isinstance(value, int) or not 0 <= value <= 255:
+            raise ValueError(f"Labirynt '{lab_id}', kolor {register}: niepoprawna wartość '{value}'")
+    return dict(colors)
 
 
 def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], Optional[str]]:
@@ -76,7 +86,9 @@ def load_project_from_yaml(path: Union[str, Path]) -> Tuple[Optional[Project], O
             lab_name = str(l_data.get("name", ""))
             lab_screens = [str(sid) for sid in l_data.get("screens", [])]
             lab_enemies = _load_enemies(l_data.get("enemies") or [], lab_id, len(lab_screens))
-            labyrinths.append(Labyrinth(id=lab_id, name=lab_name, screens=lab_screens, enemies=lab_enemies))
+            lab_colors = _load_colors(l_data.get("colors") or {}, lab_id)
+            labyrinths.append(Labyrinth(
+                id=lab_id, name=lab_name, screens=lab_screens, enemies=lab_enemies, colors=lab_colors))
 
         project = Project(
             name=proj_name,
@@ -143,6 +155,8 @@ def save_project_to_yaml(project: Project, path: Union[str, Path], base_dir: Opt
         ]
         if lab_enemies:
             lab_data["enemies"] = lab_enemies
+        if lab.colors:
+            lab_data["colors"] = {register: lab.colors[register] for register in LABYRINTH_COLORS if register in lab.colors}
         data["labyrinths"].append(lab_data)
 
     try:

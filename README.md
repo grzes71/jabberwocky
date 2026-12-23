@@ -241,7 +241,8 @@ Możesz je dostosować w pliku `Makefile` lub przekazać jako zmienne środowisk
 Aplikacja desktopowa napisana w **PySide6** dedykowana do projektowania poziomów w trybie ANTIC Mode 5:
 - Wizualizacja siatki 40×11 znaków w proporcjach trybu ANTIC 5: każda linia znaku zajmuje dwie linie obrazu, więc piksele są kwadratowe jak w grze.
 - Układanie obiektów na siatce 2×2 znaki metodą Drag & Drop.
-- Podgląd rzeczywistej palety kolorów z `world/colors.yaml` oraz fontu `fonts/game.fnt`.
+- Podgląd w kolorach wybranego labiryntu z palety Atari (PAL) i w foncie `fonts/game.fnt`.
+- Kolory labiryntu: cztery przyciski pod „Podglądem” otwierają paletę Atari i ustawiają kolory PF0, PF1, PF2 i PF3 (znaki w inwersie) wybranego labiryntu. Tło jest zawsze czarne. „Domyślne kolory” przywraca kolory z `world/colors.yaml`.
 - Zarządzanie ekranami oraz sekwencjami labiryntów z walidacją spójności.
 - Przeciwnicy: pod listą „Ekrany w labiryncie” można przypisać do zaznaczonej pozycji jednego przeciwnika z `sprites/enemies-2bit.sprite.json` i jego szybkość (wolno, średnio, szybko). Przypisanie należy do pozycji w labiryncie, więc ten sam ekran może mieć w każdym miejscu innego przeciwnika.
 - Podgląd labiryntu: przycisk „Podgląd” pod listą labiryntów pokazuje cały labirynt na pełnym ekranie, tak jak w grze (bez smoka i przeciwników). Klawisze lewo/prawo przewijają, Esc zamyka. Podgląd zaczyna się od zaznaczonego ekranu.
@@ -281,7 +282,7 @@ python -m sprite_studio.main
 ### Labirynt Builder (Kompilator świata)
 Skrypt `scripts/labirynt_builder.py` automatycznie wywoływany przez `make data`:
 - Parsuje `world/project.yaml`, `world/objects.yaml` oraz `world/colors.yaml`.
-- Eksportuje definicje palety ekranu akcji (`world_color_bk`, `world_color_pf0`..`pf3`) z dziesiętnych wartości Atari podanych w `colors.yaml`.
+- Eksportuje definicje palety ekranu akcji każdego labiryntu (`labyrinths_color_pf0`..`pf3`) z pola `colors` w `project.yaml`, a gdy koloru tam nie ma, z `colors.yaml`. Kolor tła (`world_color_bk`) jest wspólny.
 - Wypieka 440-bajtowe bufory znakowe VRAM każdego ekranu.
 - Generuje tablice SoA (Structure-of-Arrays) z kodami obiektów, spakowanymi współrzędnymi 2×2 oraz katalogiem labiryntów do `gen/world_data.asm`.
 - Generuje tablice definicji kafli składowych obiektów do szybkiego wyszukiwania kolizyjnego w `gen/world_obj_tiles.asm`.
