@@ -33,7 +33,6 @@ def window(qapp: QApplication) -> MainWindow:
 @pytest.fixture
 def preview(window: MainWindow) -> LabyrinthPreview:
     dialog = LabyrinthPreview(window.project, window.project.labyrinths[0], window.renderer, window.objects_lib)
-    dialog.resize(1920, 1080)
     dialog.show()
     yield dialog
     dialog.close()
@@ -89,7 +88,7 @@ def test_holding_a_key_scrolls_between_both_ends(preview: LabyrinthPreview) -> N
     assert preview.offset == stopped
 
     preview.scroll(10 ** 6)
-    assert preview.offset == preview.max_offset() == preview.pixmap.width() - 1920 / preview.scale_factor()
+    assert preview.offset == preview.max_offset() == preview.pixmap.width() - preview.width() / preview.scale_factor()
     assert preview.current_position() == len(preview.labyrinth.screens) - 1
 
 
@@ -108,20 +107,22 @@ def test_escape_closes_the_preview(preview: LabyrinthPreview) -> None:
     assert not preview.isVisible()
 
 
-def test_view_fills_the_height_with_whole_pixels(preview: LabyrinthPreview) -> None:
-    assert preview.scale_factor() == 6
+def test_view_fills_the_height_with_whole_pixels(window: MainWindow) -> None:
+    # Not shown: Windows would shrink a visible window to the size of the monitor
+    preview = LabyrinthPreview(window.project, window.project.labyrinths[0], window.renderer, window.objects_lib)
+    preview.resize(1920, 1080)
+    ratio = preview.devicePixelRatioF()
+    assert preview.scale_factor() * ratio == int(1056 * ratio) // 176
     preview.resize(800, 100)
-    assert preview.scale_factor() == 1
+    assert preview.scale_factor() * ratio == 1
 
 
 def test_labyrinth_narrower_than_the_monitor_does_not_scroll(window: MainWindow) -> None:
     lab = Labyrinth("L", "", [window.project.screens[0].id, "MISSING"])
     dialog = LabyrinthPreview(window.project, lab, window.renderer, window.objects_lib, position=1)
-    dialog.resize(3000, 500)
-    dialog.show()
-    assert dialog.offset == 0
+    dialog.resize(3000, 500)        # Not shown, for the same reason
     assert not dialog.grab().isNull()
-    dialog.close()
+    assert dialog.offset == 0
 
 
 def test_preview_button_needs_a_labyrinth_with_screens(window: MainWindow) -> None:
