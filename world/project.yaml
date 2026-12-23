@@ -178,22 +178,14 @@ screens:
     packed_xy: 76
   - code: 9
     packed_xy: 0
-  - code: 166
-    packed_xy: 174
   - code: 92
     packed_xy: 103
-  - code: 92
-    packed_xy: 172
-  - code: 92
-    packed_xy: 101
   - code: 117
     packed_xy: 8
   - code: 51
     packed_xy: 6
   - code: 9
     packed_xy: 50
-  - code: 95
-    packed_xy: 110
   - code: 95
     packed_xy: 136
   - code: 5
@@ -204,6 +196,18 @@ screens:
     packed_xy: 48
   - code: 19
     packed_xy: 49
+  - code: 95
+    packed_xy: 78
+  - code: 182
+    packed_xy: 143
+  - code: 182
+    packed_xy: 173
+  - code: 8
+    packed_xy: 142
+  - code: 8
+    packed_xy: 81
+  - code: 51
+    packed_xy: 36
 - id: FOREST_04
   objects:
   - code: 51
@@ -2162,12 +2166,12 @@ screens:
     packed_xy: 178
   - code: 205
     packed_xy: 15
-  - code: 7
-    packed_xy: 73
   - code: 9
     packed_xy: 39
   - code: 9
     packed_xy: 11
+  - code: 51
+    packed_xy: 106
 - id: VILLAGE_02
   objects:
   - code: 101
@@ -2690,8 +2694,8 @@ labyrinths:
     enemy: 1
     speed: slow
   colors:
-    PF1: 218
-    PF2: 196
+    PF1: 24
+    PF2: 212
 - id: LEVEL_02
   name: 'LEVEL 2 : Brillig Village'
   screens:
@@ -2713,7 +2717,7 @@ labyrinths:
   colors:
     PF0: 246
     PF1: 250
-    PF2: 180
+    PF2: 164
     PF3_INV: 116
 - id: LEVEL_03
   name: 'LEVEL 3 : Borogove Vale'
@@ -2737,7 +2741,7 @@ labyrinths:
     enemy: 1
     speed: medium
   colors:
-    PF0: 246
+    PF0: 230
     PF1: 234
     PF2: 180
     PF3_INV: 102
@@ -2762,6 +2766,11 @@ labyrinths:
   - position: 7
     enemy: 1
     speed: fast
+  colors:
+    PF0: 6
+    PF1: 10
+    PF2: 166
+    PF3_INV: 100
 - id: LEVEL_05
   name: 'LEVEL 5 : The Frabjous End'
   screens:
@@ -2784,7 +2793,7 @@ labyrinths:
     enemy: 1
     speed: fast
   colors:
-    PF0: 244
-    PF1: 248
-    PF2: 212
-    PF3_INV: 114
+    PF0: 246
+    PF1: 250
+    PF2: 182
+    PF3_INV: 116
