@@ -163,7 +163,8 @@ enemy_touched       dta 0           ; Latched: dragon contacts with Players 2 an
 
 ; ==============================================================================
 ; spawn_enemy
-; Starts the enemy of enemy_position, if it has one, at a random height.
+; Starts the enemy of enemy_position, if it has one, at the height of the dragon.
+; The enemy then flies straight on: it does not follow the dragon.
 ; Clobbers: A, X, Y, ZP_TMP, PTR_SRC
 ; ==============================================================================
 .proc spawn_enemy
@@ -199,29 +200,31 @@ enemy_touched       dta 0           ; Latched: dragon contacts with Players 2 an
     lda enemies_frame_duration,x
     sta enemy_timer
 
-    ; Height: RANDOM * (free lines + 1) / 256 is uniform over the whole playfield
-    lda #ACTION_LINES + 1
-    sec
-    sbc enemies_height,x
-    sta enemy_y                 ; Scratch: number of possible heights
-    lda RANDOM
-    sta ZP_TMP
     lda #0
     sta enemy_frame
     sta enemy_x_lo
-    ldx #8
-@multiply
-    lsr ZP_TMP
-    bcc @no_add
+
+    ; Height: centered on the dragon as it is now, kept inside the playfield
+    lda enemies_height,x
+    lsr
+    sta ZP_TMP
+    lda #ACTION_TOP_SCANLINE + ACTION_LINES
+    sec
+    sbc enemies_height,x
+    sta enemy_y                 ; Lowest possible top scanline
+    lda dragon_y
     clc
-    adc enemy_y
-@no_add
-    ror
-    dex
-    bne @multiply
-    clc
-    adc #ACTION_TOP_SCANLINE
+    adc #DRAGON_SPRITE_H / 2
+    sec
+    sbc ZP_TMP
+    cmp #ACTION_TOP_SCANLINE
+    bcs @not_above
+    lda #ACTION_TOP_SCANLINE
+@not_above
+    cmp enemy_y
+    bcs @height_done            ; Too low: stay at the lowest possible top
     sta enemy_y
+@height_done
 
     lda #ENEMY_START_X
     sta enemy_x_hi

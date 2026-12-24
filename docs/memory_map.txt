@@ -48,13 +48,13 @@ $6800 - $8C19       9242   FONT                 data
 [ FREE SPACE: $8C1A - $8FFF (998 bytes) ]
 $9000 - $9921       2338   MUSIC_DATA_ADDR      code
 [ FREE SPACE: $9922 - $99FF (222 bytes) ]
-$9A00 - $A487       2696   CMC_PLAYER_ADDR      code
-[ FREE SPACE: $A488 - $AFFF (2936 bytes) ]
+$9A00 - $A48B       2700   CMC_PLAYER_ADDR      code
+[ FREE SPACE: $A48C - $AFFF (2932 bytes) ]
 $B000 - $BEB5       3766   VRAM                 data
 [ FREE SPACE: $BEB6 - $BFFF (330 bytes) ]
 ================================================================================
-Total RAM Used:   38135 bytes
-Total Free RAM:    8969 bytes (19.0% free headroom)
+Total RAM Used:   38139 bytes
+Total Free RAM:    8965 bytes (19.0% free headroom)
 RAM Boundaries:  $0800 - $BFFF (47104 bytes total)
 ================================================================================
 Status: VALIDATION PASSED (No overlaps detected, ZP boundary respected)

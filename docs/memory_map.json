@@ -121,15 +121,15 @@
   {
     "name": "CMC_PLAYER_ADDR",
     "start_address": "$9A00",
-    "end_address": "$A487",
-    "size": 2696,
+    "end_address": "$A48B",
+    "size": 2700,
     "type": "code"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$A488",
+    "start_address": "$A48C",
     "end_address": "$AFFF",
-    "size": 2936,
+    "size": 2932,
     "type": "free"
   },
   {

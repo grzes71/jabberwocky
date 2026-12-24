@@ -153,21 +153,39 @@ def test_last_position_sends_its_bird_and_loses_it_before_the_bonus(world: World
     assert not any(shape(flight, "P2_ADDR") + shape(flight, "P3_ADDR"))
 
 
-def test_height_is_random_over_the_whole_playfield(world: World, bird: SpriteData) -> None:
+def spawn_top(flight: Flight, dragon_y: int) -> int:
+    flight["DRAGON_Y"] = dragon_y
+    flight.call("CLEAR_ACTION_PMG")
+    flight.call("RESET_ENEMY")
+    flight.call("UPDATE_ENEMY")
+    assert flight["ENEMY_STATE"]
+    return flight["ENEMY_Y"]
+
+
+@pytest.mark.parametrize("height", [None, 8, 40])
+def test_bird_enters_at_the_height_of_the_dragon(world: World, bird: SpriteData, height: Optional[int]) -> None:
     flight = start(world, [SLOW])
-    tops = []
-    for value in range(256):
-        flight.mem[flight.labels["RANDOM"]] = value
-        flight.call("CLEAR_ACTION_PMG")
-        flight.call("RESET_ENEMY")
-        flight.call("UPDATE_ENEMY")
-        tops.append(flight["ENEMY_Y"])
-    assert set(tops) == set(range(flight.action_top, flight.action_top + 176 - bird.height + 1))
+    labels = flight.labels
+    if height is None:
+        height = bird.height
+    flight.mem[labels["ENEMIES_HEIGHT"]] = height
+    bottom = flight.action_top + 176 - height
+    for dragon_y in range(labels["DRAGON_MIN_Y"], labels["DRAGON_MAX_Y"] + 1):
+        centered = dragon_y + labels["DRAGON_SPRITE_H"] // 2 - height // 2
+        expected = min(max(centered, flight.action_top), bottom)
+        assert spawn_top(flight, dragon_y) == expected
+
+
+def test_bird_keeps_its_height_when_the_dragon_moves(world: World) -> None:
+    flight = start(world, [SLOW])
+    top = spawn_top(flight, 100)
+    for dragon_y in range(101, 141):
+        flight.frame(0, dragon_y)
+        assert flight["ENEMY_Y"] == top
 
 
 def test_bird_is_drawn_from_its_sprite(world: World, bird: SpriteData) -> None:
     flight = start(world, [SLOW])
-    flight.mem[flight.labels["RANDOM"]] = 128
     seen = set()
     for _ in range(len(bird.frames) * bird.frame_duration + 1):
         flight.frame(0, 100)
