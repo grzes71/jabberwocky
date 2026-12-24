@@ -2,6 +2,19 @@
 
 <!-- AGENT INSTRUCTIONS: Always prepend new entries directly below this comment block. Always use relative paths (relative to project root, e.g., scenes/game.asm), never absolute file:/// URIs. Use the exact format: `## [YYYY-MM-DD] - Feature/Fix Title` -->
 
+## [2026-12-24] - Przeciwnicy na wysokości smoka
+
+- **Silnik gry**:
+  - [engine/enemy.asm](engine/enemy.asm): Ptak wlatuje na wysokości smoka zamiast na losowej. Wysokość jest ustalana raz, w chwili wlotu, i ptak leci dalej prosto. Przy krawędziach mieści się w polu gry.
+- **Testy automatyczne**:
+  - [tests/test_enemies.py](tests/test_enemies.py): Wysokość ptaka dla każdej pozycji smoka i stały tor lotu, gdy smok się rusza.
+- **Dokumentacja**:
+  - [README.md](README.md): Opis przeciwników.
+- **Weryfikacja**:
+  - `make all`: zakończone sukcesem.
+  - Pełny zestaw testów: 523/523 zakończone sukcesem.
+
+
 ## [2026-12-23] - Kolory osobno dla każdego labiryntu
 
 - **Labirynt Studio**:
