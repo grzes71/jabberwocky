@@ -93,15 +93,15 @@
   {
     "name": "FONT",
     "start_address": "$6800",
-    "end_address": "$8C29",
-    "size": 9258,
+    "end_address": "$8C19",
+    "size": 9242,
     "type": "data"
   },
   {
     "name": "FREE_SPACE",
-    "start_address": "$8C2A",
+    "start_address": "$8C1A",
     "end_address": "$8FFF",
-    "size": 982,
+    "size": 998,
     "type": "free"
   },
   {
